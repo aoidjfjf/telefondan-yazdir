@@ -10,6 +10,7 @@ def shot(n):
     print('IMG', n, base64.b64encode(open(n + '.jpg', 'rb').read()).decode(), flush=True)
 cfg = json.load(open(os.environ['XDG_CONFIG_HOME'] + '/TelefondanYazdir/ayarlar.json'))
 async def main():
+    adb('root'); adb('wait-for-device'); time.sleep(3)  # paylaşan uygulama yerine geçip okuma izni verebilmek için
     adb('install', '-r', sys.argv[1]); adb('shell', 'am', 'start', '-W', '-n', PKG + '/.MainActivity')
     for _ in range(30):
         pid = adb('shell', 'pidof', PKG, check=False).strip()
@@ -53,7 +54,6 @@ async def main():
         q = adb('shell', 'content', 'query', '--uri', 'content://media/external/file', '--projection', '_id:_display_name', check=False)
         i = [l.split('_id=')[1].split(',')[0] for l in q.splitlines() if '_display_name=p.pdf' in l]
         print('medya', i)
-        adb('root'); adb('wait-for-device'); time.sleep(3)  # paylaşan uygulama yerine geçip okuma izni verebilmek için
         print(adb('shell', 'am', 'start', '-a', 'android.intent.action.SEND', '-t', 'application/pdf', '--eu', 'android.intent.extra.STREAM', f'content://media/external/file/{i[0]}', '--grant-read-uri-permission', '-n', PKG + '/.MainActivity', check=False))
         time.sleep(8); print('PAYLAS', await js("[pages.length,pages[0]?.ad,$('msg').textContent]")); shot('paylas')
         print('OLAYLAR', adb('shell', 'logcat', '-d', '-s', 'UriGrantsManager:*', 'ActivityManager:W', 'System.err:*', check=False)[-1500:])

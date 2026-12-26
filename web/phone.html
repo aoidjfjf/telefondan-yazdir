@@ -26,7 +26,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--main);outline-o
 .pick small{display:block;font-weight:400;font-size:15px;color:var(--soft);margin-top:4px}
 .nav{display:flex;align-items:center;gap:8px;margin-bottom:10px}
 .nav output{flex:1;text-align:center;font-weight:600}
+.nav output,.nav button{white-space:nowrap}
 .nav button{min-width:44px;padding:8px 12px}
+@media(max-width:374px){.nav{gap:6px}.nav button{min-width:38px;padding:8px 7px;font-size:14px}.nav output{font-size:14px}#stage{height:min(42vh,440px)!important}}
 #stage{display:grid;place-items:center;height:min(50vh,440px);touch-action:pan-y}
 #sheet{position:relative;background:#fff;box-shadow:0 1px 8px #0004;overflow:hidden;touch-action:none;user-select:none}
 #sheet.sb img{filter:grayscale(1)}
@@ -252,7 +254,7 @@ function draw(){
   const p=pages[cur],[W,H]=dims(p),st=$('stage'),sh=$('sheet');
   px=Math.min(st.clientWidth/W,(st.clientHeight-10)/H);
   sh.style.cssText=`width:${W*px}px;height:${H*px}px;--m:${M*px}px`;sh.className=mono?'sb':'';
-  $('pno').textContent=`${cur+1} / ${pages.length}`;$('prev').disabled=cur===0;$('next').disabled=cur===pages.length-1;
+  $('pno').textContent=`${cur+1} / ${pages.length}`;$('prev').hidden=$('next').hidden=pages.length<2;$('prev').disabled=cur===0;$('next').disabled=cur===pages.length-1;
   $('land').setAttribute('aria-pressed',!!p.yatay);$('land').disabled=!!p.word||busy;$('delPage').disabled=busy;
   sh.replaceChildren();
   if(p.word){const d=document.createElement('p');d.className='word';d.textContent=p.ad+' — Word dosyasının önizlemesi yok, olduğu gibi basılır.';sh.append(d)}
