@@ -11,10 +11,7 @@ import (
 	_ "image/png"
 )
 
-const (
-	a4W, a4H = 595.28, 841.89
-	margin   = 20.0 // yaklaşık 7 mm; çoğu yazıcı kenara kadar basamaz
-)
+const a4W, a4H = 595.28, 841.89
 
 type pdfBuf struct {
 	bytes.Buffer
@@ -45,50 +42,64 @@ func (p *pdfBuf) finish() []byte {
 	return p.Bytes()
 }
 
-// imagesToPDF her fotoğrafı bir A4 sayfasına ortalar; yatay olanları sayfayı doldursun diye döndürür.
-func imagesToPDF(imgs [][]byte) ([]byte, error) {
+type placement struct {
+	Size int     `json:"boyut"`
+	X    float64 `json:"x"`
+	Y    float64 `json:"y"`
+	W    float64 `json:"w"`
+	H    float64 `json:"h"`
+	data []byte
+}
+
+type pageSpec struct {
+	landscape bool
+	images    []placement
+}
+
+// buildPDF telefonda dizilen sayfaları birebir A4 PDF yapar. Yatay sayfa, dik kağıda döndürülerek yazılır.
+func buildPDF(pages []pageSpec) ([]byte, error) {
+	const pt = 72 / 25.4
 	p := &pdfBuf{}
 	p.WriteString("%PDF-1.4\n")
-	kids := ""
-	for i := range imgs {
-		kids += fmt.Sprintf("%d 0 R ", 3+i*3)
+	n, kids := 3, ""
+	for _, pg := range pages {
+		kids += fmt.Sprintf("%d 0 R ", n)
+		n += 2 + len(pg.images)
 	}
 	p.obj(1, "<< /Type /Catalog /Pages 2 0 R >>", nil)
-	p.obj(2, fmt.Sprintf("<< /Type /Pages /Kids [ %s] /Count %d >>", kids, len(imgs)), nil)
-	for i, data := range imgs {
-		cfg, format, err := image.DecodeConfig(bytes.NewReader(data))
-		if err != nil {
-			return nil, errors.New("Fotoğraf okunamadı, başka bir dosya dene.")
+	p.obj(2, fmt.Sprintf("<< /Type /Pages /Kids [ %s] /Count %d >>", kids, len(pages)), nil)
+	n = 3
+	for _, pg := range pages {
+		c, res, height := "", "", a4H
+		if pg.landscape {
+			c, height = fmt.Sprintf("0 1 -1 0 %.2f 0 cm\n", a4W), a4W
 		}
-		if cfg.Width < 1 || cfg.Height < 1 || cfg.Width*cfg.Height > 120_000_000 {
-			return nil, errors.New("Fotoğrafın boyutu çok büyük.")
-		}
-		if format != "jpeg" || (cfg.ColorModel != color.YCbCrModel && cfg.ColorModel != color.GrayModel) {
-			if data, err = toJPEG(data); err != nil {
+		for i, im := range pg.images {
+			if !(im.W > 0 && im.H > 0 && im.W < 5000 && im.H < 5000 && im.X > -5000 && im.X < 5000 && im.Y > -5000 && im.Y < 5000) {
+				return nil, errors.New("Fotoğrafın boyutu hatalı.")
+			}
+			cfg, format, err := image.DecodeConfig(bytes.NewReader(im.data))
+			if err != nil || cfg.Width < 1 || cfg.Height < 1 || cfg.Width*cfg.Height > 120_000_000 {
 				return nil, errors.New("Fotoğraf okunamadı, başka bir dosya dene.")
 			}
-			cfg.ColorModel = color.YCbCrModel
+			data := im.data
+			if format != "jpeg" || (cfg.ColorModel != color.YCbCrModel && cfg.ColorModel != color.GrayModel) {
+				if data, err = toJPEG(data); err != nil {
+					return nil, errors.New("Fotoğraf okunamadı, başka bir dosya dene.")
+				}
+				cfg.ColorModel = color.YCbCrModel
+			}
+			cs := "/DeviceRGB"
+			if cfg.ColorModel == color.GrayModel {
+				cs = "/DeviceGray"
+			}
+			c += fmt.Sprintf("q %.3f 0 0 %.3f %.3f %.3f cm /I%d Do Q\n", im.W*pt, im.H*pt, im.X*pt, height-(im.Y+im.H)*pt, i)
+			res += fmt.Sprintf("/I%d %d 0 R ", i, n+2+i)
+			p.obj(n+2+i, fmt.Sprintf("<< /Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace %s /BitsPerComponent 8 /Filter /DCTDecode /Length %d >>", cfg.Width, cfg.Height, cs, len(data)), data)
 		}
-		cs := "/DeviceRGB"
-		if cfg.ColorModel == color.GrayModel {
-			cs = "/DeviceGray"
-		}
-		w, h := float64(cfg.Width), float64(cfg.Height)
-		boxW, boxH := a4W-2*margin, a4H-2*margin
-		var cm string
-		if w > h {
-			s := min(boxW/h, boxH/w)
-			dw, dh := h*s, w*s // döndürülmüş boyut
-			cm = fmt.Sprintf("0 %.3f %.3f 0 %.3f %.3f cm", dh, -dw, (a4W+dw)/2, (a4H-dh)/2)
-		} else {
-			s := min(boxW/w, boxH/h)
-			cm = fmt.Sprintf("%.3f 0 0 %.3f %.3f %.3f cm", w*s, h*s, (a4W-w*s)/2, (a4H-h*s)/2)
-		}
-		n := 3 + i*3
-		p.obj(n, fmt.Sprintf("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %.2f %.2f] /Resources << /XObject << /I %d 0 R >> >> /Contents %d 0 R >>", a4W, a4H, n+2, n+1), nil)
-		c := []byte("q " + cm + " /I Do Q")
-		p.obj(n+1, fmt.Sprintf("<< /Length %d >>", len(c)), c)
-		p.obj(n+2, fmt.Sprintf("<< /Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace %s /BitsPerComponent 8 /Filter /DCTDecode /Length %d >>", cfg.Width, cfg.Height, cs, len(data)), data)
+		p.obj(n, fmt.Sprintf("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %.2f %.2f] /Resources << /XObject << %s>> >> /Contents %d 0 R >>", a4W, a4H, res, n+1), nil)
+		p.obj(n+1, fmt.Sprintf("<< /Length %d >>", len(c)), []byte(c))
+		n += 2 + len(pg.images)
 	}
 	return p.finish(), nil
 }

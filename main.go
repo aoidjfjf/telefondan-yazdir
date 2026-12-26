@@ -5,19 +5,19 @@ import (
 	"bytes"
 	"crypto/rand"
 	"crypto/subtle"
-	_ "embed"
+	"embed"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
-	"mime/multipart"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -27,7 +27,7 @@ import (
 
 const (
 	appName   = "Telefondan Yazdır"
-	version   = "0.1.0"
+	version   = "0.2.0"
 	basePort  = 8631
 	maxUpload = 200 << 20
 )
@@ -41,9 +41,15 @@ var pcHTML []byte
 //go:embed web/icon.png
 var iconPNG []byte
 
+//go:embed web/lib
+var libFS embed.FS
+
 type Config struct {
-	Key     string `json:"key"`
-	Printer string `json:"printer"`
+	Key     string           `json:"key"`    // ev ağındaki tarayıcı için
+	Secret  string           `json:"secret"` // uygulamanın şifreleme anahtarı buradan türetilir
+	Printer string           `json:"printer"`
+	Offline bool             `json:"offline"` // internetten yazdırma kapalı
+	Seen    map[string]int64 `json:"seen"`    // basılmış işler; aynı iş iki kez basılmasın
 }
 
 type Printer struct {
@@ -56,6 +62,12 @@ type Options struct {
 	Copies int
 	Mono   bool
 	Pages  string
+	Exact  bool // sayfayı ölçeklemeden, verilen santimlerle bas
+}
+
+type part struct {
+	path string
+	opt  Options
 }
 
 type Job struct {
@@ -65,10 +77,10 @@ type Job struct {
 	Error string `json:"error,omitempty"`
 	Time  string `json:"time"`
 
-	paths   []string
+	parts   []part
 	dir     string
-	opt     Options
 	printer string
+	done    chan struct{}
 }
 
 type App struct {
@@ -79,6 +91,9 @@ type App struct {
 	jobs  []*Job
 	queue chan *Job
 	fails map[string]*failInfo
+
+	relayStop  func()
+	relayState string
 }
 
 type failInfo struct {
@@ -105,8 +120,11 @@ func newApp(dir string) (*App, error) {
 	if b, err := os.ReadFile(filepath.Join(dir, "ayarlar.json")); err == nil {
 		json.Unmarshal(b, &a.cfg)
 	}
-	if len(a.cfg.Key) < 8 {
-		a.cfg.Key = randString(8)
+	if a.cfg.Seen == nil {
+		a.cfg.Seen = map[string]int64{}
+	}
+	if len(a.cfg.Key) < 8 || len(a.cfg.Secret) < 26 {
+		a.cfg.Key, a.cfg.Secret = randString(8), randString(26)
 		if err := a.save(); err != nil {
 			return nil, err
 		}
@@ -163,19 +181,20 @@ func (a *App) worker() {
 		} else {
 			a.setState(j, "tamam", "")
 		}
+		close(j.done)
 	}
 }
 
 func (a *App) process(j *Job) error {
-	for _, p := range j.paths {
-		pdf := p
-		if strings.ToLower(filepath.Ext(p)) != ".pdf" {
-			pdf = p + ".pdf"
-			if err := officeToPDF(p, pdf); err != nil {
+	for _, p := range j.parts {
+		pdf := p.path
+		if filepath.Ext(pdf) != ".pdf" {
+			pdf += ".pdf"
+			if err := officeToPDF(p.path, pdf); err != nil {
 				return err
 			}
 		}
-		if err := printPDF(a.dir, pdf, j.printer, j.opt); err != nil {
+		if err := printPDF(a.dir, pdf, j.printer, p.opt); err != nil {
 			return err
 		}
 	}
@@ -268,114 +287,186 @@ func (a *App) pcOnly(next http.HandlerFunc) http.HandlerFunc {
 
 var pagesRe = regexp.MustCompile(`^\d{1,4}(-\d{1,4})?(,\d{1,4}(-\d{1,4})?)*$`)
 
-var allowedExt = map[string]bool{
-	".pdf": true, ".jpg": true, ".jpeg": true, ".png": true,
-	".doc": true, ".docx": true, ".odt": true, ".rtf": true,
+var rawExt = map[string]bool{".pdf": true, ".doc": true, ".docx": true, ".odt": true, ".rtf": true}
+
+// jobHeader telefondan gelen işin başlığıdır. Paket: 4 bayt uzunluk + bu JSON + dosyalar peş peşe.
+type jobHeader struct {
+	ID     string `json:"id"`
+	Time   int64  `json:"zaman"`
+	Name   string `json:"ad"`
+	Copies int    `json:"kopya"`
+	Mono   bool   `json:"sb"`
+	Parts  []struct {
+		// ham: dosyanın kendisi
+		Name  string `json:"ad"`
+		Size  int    `json:"boyut"`
+		Pages string `json:"sayfa"`
+		Same  int    `json:"ayni"` // 0 değilse: daha önce gelen kaçıncı ham dosya
+		// düzenlenmiş A4 sayfası; ölçüler milimetre, sol üstten
+		Landscape bool        `json:"yatay"`
+		Images    []placement `json:"resimler"`
+	} `json:"parcalar"`
 }
 
-func (a *App) handlePrint(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, maxUpload)
-	if err := r.ParseMultipartForm(16 << 20); err != nil {
-		var tooBig *http.MaxBytesError
-		if errors.As(err, &tooBig) {
-			fail(w, 413, "Dosyalar çok büyük (en fazla 200 MB).")
-			return
+var idRe = regexp.MustCompile(`^[a-z0-9]{8,32}$`)
+
+func parseHeader(b []byte) (h jobHeader, data []byte, err error) {
+	bad := errors.New("Dosya eksik ya da bozuk geldi, tekrar gönder.")
+	if len(b) < 4 {
+		return h, nil, bad
+	}
+	n := binary.BigEndian.Uint32(b)
+	if n > 1<<20 || int(n) > len(b)-4 {
+		return h, nil, bad
+	}
+	if json.Unmarshal(b[4:4+n], &h) != nil || !idRe.MatchString(h.ID) || len(h.Parts) == 0 || len(h.Parts) > 500 {
+		return h, nil, bad
+	}
+	return h, b[4+n:], nil
+}
+
+// submit işi doğrular, diske yazar ve sıraya koyar. Aynı kimlikle ikinci kez gelen iş yeniden basılmaz.
+func (a *App) submit(h jobHeader, data []byte) (*Job, error) {
+	a.mu.Lock()
+	for _, j := range a.jobs {
+		if j.ID == h.ID {
+			a.mu.Unlock()
+			return j, nil
 		}
-		fail(w, 400, "Dosya alınamadı, tekrar dene.")
-		return
 	}
-	defer r.MultipartForm.RemoveAll()
-	files := r.MultipartForm.File["dosya"]
-	if len(files) == 0 {
-		fail(w, 400, "Dosya seçilmedi.")
-		return
-	}
-	opt := Options{Copies: 1, Mono: r.FormValue("renk") == "sb"}
-	if n, err := strconv.Atoi(r.FormValue("kopya")); err == nil && n >= 1 && n <= 50 {
-		opt.Copies = n
-	}
-	if p := strings.ReplaceAll(r.FormValue("sayfa"), " ", ""); p != "" {
-		if len(p) > 200 || !pagesRe.MatchString(p) {
-			fail(w, 400, "Sayfa aralığını 1-3 ya da 2,5 gibi yaz.")
-			return
-		}
-		opt.Pages = p
+	_, seen := a.cfg.Seen[h.ID]
+	a.mu.Unlock()
+	if seen {
+		return nil, errDuplicate
 	}
 	printer, err := a.pickPrinter()
 	if err != nil {
-		fail(w, 409, err.Error())
-		return
+		return nil, err
 	}
-	j := &Job{ID: randString(12), State: "sirada", Time: time.Now().Format("15:04"), opt: opt, printer: printer.Name}
-	j.dir = filepath.Join(a.dir, "isler", j.ID)
+	name := []rune(h.Name)
+	if len(name) > 80 {
+		name = name[:80]
+	}
+	j := a.newJob(h.ID, string(name), printer.Name)
 	if err := os.MkdirAll(j.dir, 0o700); err != nil {
-		fail(w, 500, "Geçici klasör açılamadı: "+err.Error())
-		return
+		return nil, fmt.Errorf("Geçici klasör açılamadı: %w", err)
 	}
-	if err := j.addFiles(files); err != nil {
+	if err := j.addParts(h, data); err != nil {
 		os.RemoveAll(j.dir)
-		fail(w, 400, err.Error())
-		return
+		return nil, err
 	}
 	if err := a.enqueue(j); err != nil {
 		os.RemoveAll(j.dir)
-		fail(w, 503, err.Error())
-		return
+		return nil, err
 	}
-	writeJSON(w, 200, map[string]string{"id": j.ID})
+	return j, nil
 }
 
-// addFiles dosyaları sabit adlarla kaydeder; peş peşe gelen fotoğrafları tek PDF yapar.
-func (j *Job) addFiles(files []*multipart.FileHeader) error {
-	var images [][]byte
-	flush := func() error {
-		if len(images) == 0 {
-			return nil
+var errDuplicate = errors.New("Bu iş daha önce alınmış.")
+
+func (a *App) newJob(id, name, printer string) *Job {
+	return &Job{ID: id, Name: name, State: "sirada", Time: time.Now().Format("15:04"), printer: printer,
+		dir: filepath.Join(a.dir, "isler", id), done: make(chan struct{})}
+}
+
+func (j *Job) addParts(h jobHeader, data []byte) error {
+	short := errors.New("Dosya eksik geldi, tekrar gönder.")
+	take := func(n int) ([]byte, error) {
+		if n <= 0 || n > len(data) {
+			return nil, short
 		}
-		b, err := imagesToPDF(images)
-		if err != nil {
-			return err
-		}
-		images = nil
-		p := filepath.Join(j.dir, fmt.Sprintf("%d.pdf", len(j.paths)))
-		j.paths = append(j.paths, p)
+		b := data[:n]
+		data = data[n:]
+		return b, nil
+	}
+	base := Options{Copies: min(max(h.Copies, 1), 50), Mono: h.Mono}
+	write := func(ext string, b []byte, opt Options) error {
+		p := filepath.Join(j.dir, fmt.Sprintf("%d%s", len(j.parts), ext))
+		j.parts = append(j.parts, part{p, opt})
 		return os.WriteFile(p, b, 0o600)
 	}
-	for _, fh := range files {
-		ext := strings.ToLower(filepath.Ext(fh.Filename))
-		if !allowedExt[ext] {
-			return errors.New("Bu dosya türü desteklenmiyor: " + fh.Filename)
+	var pages []pageSpec
+	var raws []string
+	flush := func() error {
+		if len(pages) == 0 {
+			return nil
 		}
-		f, err := fh.Open()
+		b, err := buildPDF(pages)
 		if err != nil {
 			return err
 		}
-		data, err := io.ReadAll(f)
-		f.Close()
-		if err != nil {
-			return err
-		}
-		if ext == ".jpg" || ext == ".jpeg" || ext == ".png" {
-			images = append(images, data)
+		pages = nil
+		opt := base
+		opt.Exact = true
+		return write(".pdf", b, opt)
+	}
+	for _, p := range h.Parts {
+		if len(p.Images) > 0 {
+			sp := pageSpec{landscape: p.Landscape}
+			for _, im := range p.Images {
+				b, err := take(im.Size)
+				if err != nil {
+					return err
+				}
+				im.data = b
+				sp.images = append(sp.images, im)
+			}
+			pages = append(pages, sp)
 			continue
-		}
-		if ext == ".pdf" && !bytes.Contains(data[:min(len(data), 1024)], []byte("%PDF-")) {
-			return errors.New("Bu PDF bozuk görünüyor: " + fh.Filename)
 		}
 		if err := flush(); err != nil {
 			return err
 		}
-		p := filepath.Join(j.dir, fmt.Sprintf("%d%s", len(j.paths), ext))
-		if err := os.WriteFile(p, data, 0o600); err != nil {
+		ext := strings.ToLower(filepath.Ext(p.Name))
+		if !rawExt[ext] {
+			return errors.New("Bu dosya türü desteklenmiyor: " + p.Name)
+		}
+		var b []byte
+		if p.Same == 0 {
+			var err error
+			if b, err = take(p.Size); err != nil {
+				return err
+			}
+		} else if p.Same < 0 || p.Same > len(raws) || filepath.Ext(raws[p.Same-1]) != ext {
+			return short
+		}
+		if p.Same == 0 && ext == ".pdf" && !bytes.Contains(b[:min(len(b), 1024)], []byte("%PDF-")) {
+			return errors.New("Bu PDF bozuk görünüyor: " + p.Name)
+		}
+		opt := base
+		if p.Pages != "" {
+			if len(p.Pages) > 4000 || !pagesRe.MatchString(p.Pages) {
+				return errors.New("Sayfa aralığı anlaşılmadı.")
+			}
+			opt.Pages = p.Pages
+		}
+		if p.Same > 0 {
+			j.parts = append(j.parts, part{raws[p.Same-1], opt})
+			continue
+		}
+		if err := write(ext, b, opt); err != nil {
 			return err
 		}
-		j.paths = append(j.paths, p)
-	}
-	j.Name = filepath.Base(files[0].Filename)
-	if len(files) > 1 {
-		j.Name += fmt.Sprintf(" ve %d dosya daha", len(files)-1)
+		raws = append(raws, j.parts[len(j.parts)-1].path)
 	}
 	return flush()
+}
+
+func (a *App) handlePrint(w http.ResponseWriter, r *http.Request) {
+	b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxUpload))
+	if err != nil {
+		fail(w, 413, "Dosya alınamadı ya da çok büyük (en fazla 200 MB).")
+		return
+	}
+	h, data, err := parseHeader(b)
+	if err == nil {
+		_, err = a.submit(h, data)
+	}
+	if err != nil {
+		fail(w, 400, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]string{"id": h.ID})
 }
 
 func (a *App) phoneURL() string {
@@ -423,7 +514,17 @@ func (a *App) routes() http.Handler {
 			"icons": []map[string]string{{"src": "/icon.png", "sizes": "256x256", "type": "image/png"}},
 		})
 	})
-	m.HandleFunc("GET /ping", func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, "telefondan-yazdir") })
+	m.HandleFunc("GET /ping", func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, pingText) })
+	sub, _ := fs.Sub(libFS, "web")
+	files := http.FileServerFS(sub)
+	m.HandleFunc("GET /lib/", func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, ".mjs") || strings.HasSuffix(r.URL.Path, ".js") {
+			w.Header().Set("Content-Type", "text/javascript") // Windows kayıt defteri bazen yanlış tür verir
+		}
+		w.Header().Set("Cache-Control", "max-age=86400")
+		files.ServeHTTP(w, r)
+	})
+	m.HandleFunc("POST /api/kutu", a.handleBox)
 
 	m.HandleFunc("GET /api/durum", a.phoneAuth(func(w http.ResponseWriter, r *http.Request) {
 		p, err := a.pickPrinter()
@@ -465,11 +566,12 @@ func (a *App) routes() http.Handler {
 		writeJSON(w, 200, map[string]any{
 			"url": a.phoneURL(), "key": a.cfg.Key, "printers": ps, "selected": a.cfg.Printer,
 			"printerError": msg, "jobs": recent, "autostart": autostartEnabled(), "version": version,
+			"internet": !a.cfg.Offline, "relay": a.relayState,
 		})
 	}))
 	m.HandleFunc("GET /pc/qr.png", a.pcOnly(func(w http.ResponseWriter, r *http.Request) {
 		a.mu.Lock()
-		u := a.phoneURL() + "#" + a.cfg.Key
+		u := a.phoneURL() + "#" + a.cfg.Key + "." + a.cfg.Secret
 		a.mu.Unlock()
 		b, err := qrcode.Encode(u, qrcode.Medium, 560)
 		if err != nil {
@@ -502,7 +604,15 @@ func (a *App) routes() http.Handler {
 	post("/pc/kod", func(string) error {
 		a.mu.Lock()
 		defer a.mu.Unlock()
-		a.cfg.Key = randString(8)
+		a.cfg.Key, a.cfg.Secret = randString(8), randString(26)
+		a.startRelay()
+		return a.save()
+	})
+	post("/pc/internet", func(v string) error {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		a.cfg.Offline = v != "1"
+		a.startRelay()
 		return a.save()
 	})
 	post("/pc/otomatik", func(v string) error { return setAutostart(v == "1") })
@@ -512,13 +622,12 @@ func (a *App) routes() http.Handler {
 		if err != nil {
 			return err
 		}
-		j := &Job{ID: randString(12), Name: "Test sayfası", State: "sirada", Time: time.Now().Format("15:04"), opt: Options{Copies: 1}, printer: p.Name}
-		j.dir = filepath.Join(a.dir, "isler", j.ID)
+		j := a.newJob(randString(12), "Test sayfası", p.Name)
 		if err := os.MkdirAll(j.dir, 0o700); err != nil {
 			return err
 		}
 		f := filepath.Join(j.dir, "0.pdf")
-		j.paths = []string{f}
+		j.parts = []part{{f, Options{Copies: 1}}}
 		if err := os.WriteFile(f, testPDF(), 0o600); err != nil {
 			return err
 		}
@@ -527,25 +636,27 @@ func (a *App) routes() http.Handler {
 	return m
 }
 
-// listen boş port bulur. Program zaten açıksa already=true döner.
-func (a *App) listen() (l net.Listener, already bool, err error) {
+const pingText = "telefondan-yazdir " + version
+
+// listen boş port bulur. Program zaten açıksa already o sürümün ping yazısıdır.
+func (a *App) listen() (l net.Listener, already string, err error) {
 	c := http.Client{Timeout: time.Second}
 	for p := basePort; p < basePort+5; p++ {
 		if r, e := c.Get(fmt.Sprintf("http://127.0.0.1:%d/ping", p)); e == nil {
 			b, _ := io.ReadAll(io.LimitReader(r.Body, 64))
 			r.Body.Close()
-			if string(b) == "telefondan-yazdir" {
+			if strings.HasPrefix(string(b), "telefondan-yazdir") {
 				a.port = p
-				return nil, true, nil
+				return nil, string(b), nil
 			}
 			continue
 		}
 		if l, err = net.Listen("tcp4", fmt.Sprintf(":%d", p)); err == nil {
 			a.port = p
-			return l, false, nil
+			return l, "", nil
 		}
 	}
-	return nil, false, err
+	return nil, "", err
 }
 
 func main() {
@@ -562,7 +673,11 @@ func main() {
 	a := &App{}
 	l, already, err := a.listen()
 	panel := fmt.Sprintf("http://localhost:%d/pc", a.port)
-	if already {
+	if already != "" {
+		if already != pingText {
+			fatal("Programın başka bir sürümü zaten açık.\n\nSaatin yanındaki yeşil yazıcı simgesine sağ tıkla, Çıkış de, sonra bunu tekrar aç.")
+			return
+		}
 		openBrowser(panel)
 		return
 	}
@@ -582,6 +697,14 @@ func main() {
 			log.Print(err)
 		}
 	}()
+	if autostartEnabled() {
+		if err := setAutostart(true); err != nil { // açılışta da yeni sürüm başlasın
+			log.Print(err)
+		}
+	}
+	a.mu.Lock()
+	a.startRelay()
+	a.mu.Unlock()
 	log.Printf("sürüm %s, port %d", version, port)
 	if !background {
 		openBrowser(panel)

@@ -109,7 +109,11 @@ func printPDF(dir, pdf, printer string, o Options) error {
 	if o.Mono {
 		color = "monochrome"
 	}
-	set = append(set, fmt.Sprintf("%dx", o.Copies), color, "fit", "paper=A4")
+	scale := "fit"
+	if o.Exact {
+		scale = "noscale"
+	}
+	set = append(set, fmt.Sprintf("%dx", o.Copies), color, scale, "paper=A4")
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 	out, err := hidden(ctx, exe, "-print-to", printer, "-print-settings", strings.Join(set, ","), "-silent", pdf).CombinedOutput()

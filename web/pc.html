@@ -38,8 +38,9 @@ td:first-child{white-space:nowrap;width:60px}
   <h1>Telefondan Yazdır</h1>
   <div>
     <img class="qr" id="qr" alt="Telefonun kamerasıyla okutulacak kare kod" src="/pc/qr.png">
-    <p style="margin-top:14px">Telefonu bu bilgisayarla aynı WiFi'a bağla, kamerayla kare kodu okut.</p>
-    <p class="soft">Kod okunmazsa telefonun tarayıcısına yaz:<br><code id="url"></code><br>Eşleşme kodu: <code id="key"></code></p>
+    <p style="margin-top:14px">Telefonda Yazdır uygulamasını aç, "Kare kodu okut" de ve bunu göster. Bir kez yeter.</p>
+    <p class="soft">Bu kodu okutan herkes bu yazıcıya iş gönderebilir, fotoğrafını paylaşma.</p>
+    <p class="soft">Uygulamasız, aynı WiFi'dan: tarayıcıya yaz<br><code id="url"></code><br>Eşleşme kodu: <code id="key"></code></p>
     <button id="newKey">Kodu değiştir</button>
   </div>
   <div>
@@ -56,6 +57,10 @@ td:first-child{white-space:nowrap;width:60px}
     </section>
     <section>
       <label class="chk"><input type="checkbox" id="auto"> Bilgisayar açılınca kendiliğinden başlasın</label>
+    </section>
+    <section>
+      <label class="chk"><input type="checkbox" id="net"> İnternetten yazdırma açık (telefon uygulaması için)</label>
+      <p class="soft" id="relay" style="margin:4px 0 0 30px"></p>
     </section>
     <section>
       <h2>Son işler</h2>
@@ -80,7 +85,7 @@ async function load(){
   let d;
   try{d=await(await fetch('/pc/durum')).json()}catch{say('Program kapanmış. Yeniden aç.',true);return}
   if(qrFor!==d.url+d.key){qrFor=d.url+d.key;$('qr').src='/pc/qr.png?'+Date.now()}
-  $('url').textContent=d.url;$('key').textContent=d.key;$('auto').checked=d.autostart;
+  $('url').textContent=d.url;$('key').textContent=d.key;$('auto').checked=d.autostart;$('net').checked=d.internet;$('relay').textContent={bagli:'Bağlı, dışarıdan yazdırabilirsin.',baglaniyor:'Bağlanıyor…',kopuk:'Bağlantı yok, tekrar deneniyor.',kapali:'Sadece ev ağından yazdırılır.'}[d.relay]||'';
   $('perr').textContent=d.printerError||(d.printers.length?'':'Bu bilgisayarda yazıcı bulunamadı. Önce yazıcının sürücüsünü kur.');
   const sig=JSON.stringify([d.printers,d.selected]);
   if(sig!==last){last=sig;
@@ -99,7 +104,8 @@ $('printer').onchange=e=>post('/pc/yazici',e.target.value,'Yazıcı kaydedildi.'
 $('test').onclick=()=>post('/pc/test','','Test sayfası sıraya alındı.');
 $('fw').onclick=()=>post('/pc/guvenlik-duvari','','Tamam. Telefondan tekrar dene.');
 $('auto').onchange=e=>post('/pc/otomatik',e.target.checked?'1':'0',e.target.checked?'Artık bilgisayarla birlikte açılacak.':'Kapatıldı.');
-$('newKey').onclick=()=>{if(confirm('Eski kodla eşleşen telefonlar yeniden eşleşmek zorunda kalır. Değiştirilsin mi?'))post('/pc/kod','','Kod değişti.')};
+$('net').onchange=e=>post('/pc/internet',e.target.checked?'1':'0','Kaydedildi.');
+$('newKey').onclick=()=>{if(confirm('Eşleşmiş telefonlar yeniden eşleşmek zorunda kalır. Değiştirilsin mi?'))post('/pc/kod','','Kod değişti.')};
 load();setInterval(load,2500);
 </script>
 </body>
