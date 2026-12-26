@@ -116,4 +116,5 @@ jobs:
           CGO_ENABLED=0 go build -o /tmp/pcprog . && mkdir -p /tmp/cikti
           (/tmp/pcprog --arka > /dev/null 2>&1 &) ; (python3 -m http.server -d docs 8000 > /dev/null 2>&1 &) ; sleep 90   # PC'nin bekleyen bağlantısı boşta da ayakta kalmalı
           python3 test/iphone.py http://localhost:8000/ || { cat /tmp/pc/TelefondanYazdir/kayit.log; exit 1; }
+          python3 test/iphone.py https://aoidjfjf.github.io/telefondan-yazdir/   # yayındaki sayfa
           ls -la /tmp/cikti; cat /tmp/pc/TelefondanYazdir/kayit.log
