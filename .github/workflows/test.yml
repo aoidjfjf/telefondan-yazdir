@@ -102,3 +102,18 @@ jobs:
           ls -la /tmp/cikti
           sha256sum /tmp/imzasiz.apk
           base64 -w 6000 /tmp/imzasiz.apk | sed 's/^/APK /'
+  iphone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env: { XDG_CONFIG_HOME: /tmp/pc, YZ_TEST_CIKTI: /tmp/cikti }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: '1.26', cache: false }
+      - run: |
+          pip install -q playwright pillow && python3 -m playwright install --with-deps webkit > /dev/null
+          web/sayfa.sh && git diff --stat --exit-code docs
+          CGO_ENABLED=0 go build -o /tmp/pcprog . && mkdir -p /tmp/cikti
+          (/tmp/pcprog --arka > /dev/null 2>&1 &) ; (python3 -m http.server -d docs 8000 > /dev/null 2>&1 &) ; sleep 4
+          python3 test/iphone.py http://localhost:8000/
+          ls -la /tmp/cikti; cat /tmp/pc/TelefondanYazdir/kayit.log

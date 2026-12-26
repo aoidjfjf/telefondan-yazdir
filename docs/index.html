@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' blob: https://ntfy.sh; base-uri 'none'; form-action 'none'">
+<meta name="yol" content="internet">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f5c4d">
+<title>Yazdır</title>
+<meta name="apple-mobile-web-app-title" content="Yazdır">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+:root{--bg:#f4f6f5;--card:#fff;--ink:#16211e;--soft:#5b6b66;--line:#d0d9d5;--main:#0f5c4d;--on:#fff;--bad:#b3261e;--tint:#e3efeb}
+@media(prefers-color-scheme:dark){:root{--bg:#101614;--card:#1a2220;--ink:#e8efec;--soft:#9fb0aa;--line:#33403c;--main:#6fcab4;--on:#06241d;--bad:#ff8a80;--tint:#20332e}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif}
+main{max-width:520px;margin:0 auto;padding:14px 16px 150px}
+h1{font-size:24px;margin:0}
+[hidden]{display:none!important}
+.sub{color:var(--soft);margin:2px 0 14px;overflow-wrap:anywhere}
+.bad{color:var(--bad)!important}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:10px;min-height:44px;padding:8px 14px}
+button:disabled{opacity:.4}
+button:focus-visible,input:focus-visible{outline:3px solid var(--main);outline-offset:2px}
+.pick{display:block;width:100%;padding:44px 16px;border:2px dashed var(--main);border-radius:14px;background:var(--tint);font-weight:600;font-size:19px}
+.pick small{display:block;font-weight:400;font-size:15px;color:var(--soft);margin-top:4px}
+.nav{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.nav output{flex:1;text-align:center;font-weight:600}
+.nav output,.nav button{white-space:nowrap}
+.nav button{min-width:44px;padding:8px 12px}
+@media(max-width:374px){.nav{gap:6px}.nav button{min-width:38px;padding:8px 7px;font-size:14px}.nav output{font-size:14px}#stage{height:min(42vh,440px)!important}}
+#stage{display:grid;place-items:center;height:min(50vh,440px);touch-action:pan-y}
+#sheet{position:relative;background:#fff;box-shadow:0 1px 8px #0004;overflow:hidden;touch-action:none;user-select:none}
+#sheet.sb img{filter:grayscale(1)}
+#sheet::after{content:"";position:absolute;inset:var(--m);border:1px dashed #0003;pointer-events:none}
+.it{position:absolute}
+.it img{width:100%;height:100%;display:block;pointer-events:none}
+.it.on{outline:2px solid #12846d}
+.it .h{display:none;position:absolute;right:-20px;bottom:-20px;width:40px;height:40px}
+.it.on .h{display:block}
+.it .h::after{content:"";position:absolute;inset:11px;border-radius:50%;background:#12846d;border:2px solid #fff}
+.word{color:#333;padding:24px;text-align:center;align-self:center;overflow-wrap:anywhere}
+.tip{color:var(--soft);text-align:center;margin:10px 0;min-height:22px;font-size:15px}
+.tools{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.tools button{padding:8px 4px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 16px;margin:0 -16px;scrollbar-width:none}
+.chips button{white-space:nowrap;flex:none}
+.size{display:flex;align-items:center;gap:8px}
+.size input[type=range]{flex:1;min-width:0;height:44px;accent-color:var(--main)}
+.size input[type=text]{width:58px;height:44px;text-align:center;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.step,.seg{display:flex;align-items:center;gap:6px}
+.step button{width:46px;padding:0;font-size:22px}
+.step output{min-width:34px;text-align:center;font-weight:600;font-size:18px}
+.seg{gap:0}
+.seg button{border-radius:0}.seg button:first-child{border-radius:10px 0 0 10px}.seg button:last-child{border-radius:0 10px 10px 0;border-left:0}
+[aria-pressed=true]{background:var(--main);color:var(--on);border-color:var(--main)}
+.foot{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));z-index:2}
+.foot>div{max-width:520px;margin:0 auto}
+.foot .b{display:flex;gap:10px}
+.go{flex:1;width:100%;min-height:54px;border:0;border-radius:12px;background:var(--main);color:var(--on);font-weight:700;font-size:18px}
+#msg{margin:0 0 8px;font-weight:600}#msg:empty{display:none}
+#pair input{width:100%;font-size:24px;letter-spacing:.12em;margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.stack{display:grid;gap:10px;margin-top:16px}
+.link{border:0;background:none;padding:0;min-height:0;text-decoration:underline;color:var(--soft)}
+.over{position:fixed;inset:0;background:#0b0f0e;color:#fff;z-index:5;display:flex;flex-direction:column;padding:calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom))}
+.over .area{flex:1;min-height:0;display:grid;place-items:center;padding:16px;touch-action:none}
+.over .bar{display:flex;gap:10px}.over .bar button{flex:1;background:#1d2724;color:#fff;border-color:#3b4a45}
+.over .bar .go{background:#6fcab4;color:#06241d}
+#cbox{position:relative;overflow:visible}
+#cbox canvas{width:100%;height:100%;display:block;pointer-events:none}
+#crect{position:absolute;border:2px solid #fff;box-shadow:0 0 0 2000px #000a}
+#cclip{position:absolute;inset:0;overflow:hidden}
+#crect i{position:absolute;width:44px;height:44px;margin:-22px}
+#crect i::after{content:"";position:absolute;inset:13px;background:#fff;border-radius:50%}
+#crect i[data-c="00"]{left:0;top:0}#crect i[data-c="10"]{left:100%;top:0}#crect i[data-c="01"]{left:0;top:100%}#crect i[data-c="11"]{left:100%;top:100%}
+#cam video{max-width:100%;max-height:100%;border-radius:12px}
+</style>
+</head>
+<body>
+<main>
+  <section id="pair" hidden>
+    <h1>Bilgisayarla eşleştir</h1>
+    <div id="pairApp" hidden>
+      <p id="addHome" hidden><b>Önce ana ekrana ekle:</b> Safari'de Paylaş düğmesine bas, "Ana Ekrana Ekle" de. Sonra ana ekrandaki Yazdır simgesinden aç ve orada eşleştir.</p>
+      <p>Yazıcının bağlı olduğu bilgisayarda Telefondan Yazdır programını aç. Paneldeki kare kodu buradan okut. Bir kez yapman yeter.</p>
+      <div class="stack"><button class="go" id="scan">Kare kodu okut</button><button id="scanPhoto">Kare kodun fotoğrafını seç</button></div>
+    </div>
+    <form id="pairForm" hidden>
+      <p>Paneldeki 8 haneli kodu gir.</p>
+      <input type="text" id="code" aria-label="Eşleşme kodu" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="8">
+      <button class="go">Bağlan</button>
+    </form>
+    <p id="pairMsg" class="bad" role="alert"></p>
+  </section>
+
+  <section id="app" hidden>
+    <h1>Yazdır</h1>
+    <p class="sub"><span id="printer"></span> <button class="link" id="unpair" hidden>Değiştir</button></p>
+    <button class="pick" id="pick">Dosya seç<small>Fotoğraf, PDF ya da Word</small></button>
+    <div id="edit" hidden>
+      <div class="nav">
+        <button id="prev" aria-label="Önceki sayfa">‹</button><output id="pno" aria-label="Sayfa"></output><button id="next" aria-label="Sonraki sayfa">›</button>
+        <button id="land" aria-pressed="false">Yatay</button><button id="delPage">Sayfayı sil</button>
+      </div>
+      <div id="stage"><div id="sheet"></div></div>
+      <p class="tip" id="tip"></p>
+      <div id="sel" hidden>
+        <div class="tools"><button id="rot">Döndür</button><button id="crop">Kırp</button><button id="dup">Çoğalt</button><button id="del">Sil</button></div>
+        <div class="chips" id="presets"></div>
+        <div class="size"><input type="range" id="scale" min="5" max="200" aria-label="Boyut"><input type="text" id="wcm" inputmode="decimal" aria-label="Genişlik, santim"><span>×</span><input type="text" id="hcm" inputmode="decimal" aria-label="Yükseklik, santim"><span>cm</span></div>
+      </div>
+      <div class="row" id="gridRow" style="margin-top:12px"><span>Sayfada kaç foto</span><div class="step" id="grid"><button data-n="1">1</button><button data-n="2">2</button><button data-n="4">4</button></div></div>
+      <div class="row"><span>Kopya</span><div class="step"><button id="minus" aria-label="Azalt">−</button><output id="copies">1</output><button id="plus" aria-label="Artır">+</button></div></div>
+      <div class="row"><span>Renk</span><div class="seg" id="color"><button data-v="renkli" aria-pressed="true">Renkli</button><button data-v="sb" aria-pressed="false">Siyah-beyaz</button></div></div>
+    </div>
+    <p id="getApp" hidden><a style="color:var(--main)" href="https://github.com/aoidjfjf/telefondan-yazdir/raw/main/indir/Yazdir.apk">Evde değilken de yazdırmak için uygulamayı indir</a></p>
+  </section>
+  <input type="file" id="file" multiple hidden accept="image/*,application/pdf,.pdf,.doc,.docx,.odt,.rtf">
+  <input type="file" id="qrFile" hidden accept="image/*">
+</main>
+<div class="foot" id="foot" hidden><div><p id="msg" role="status"></p><div class="b" id="footBtns"><button id="add">+ Ekle</button><button class="go" id="go">Yazdır</button></div></div></div>
+
+<div class="over" id="cropper" hidden>
+  <div class="area" id="carea"><div id="cbox"><canvas id="cimg"></canvas><div id="cclip"><div id="crect"></div></div><div id="chand" style="position:absolute;inset:0"></div></div></div>
+  <div class="bar"><button id="cno">Vazgeç</button><button id="call">Tamamı</button><button id="cok" class="go">Tamam</button></div>
+</div>
+<div class="over" id="cam" hidden><div class="area"><video id="video" playsinline muted></video></div><div class="bar"><button id="camNo">Vazgeç</button></div></div>
+
+<script>
+const $=i=>document.getElementById(i);
+// İnternet sayfası sürümü (iPhone için): eşleşme tarayıcıda durur, dosya şifrelenip aktarma sunucusundan geçer.
+const Net=!!document.querySelector('meta[name=yol][content=internet]'),ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
+const sir=v=>{try{if(v===undefined)return localStorage.getItem('sir')||'';v?localStorage.setItem('sir',v):localStorage.removeItem('sir');return true}catch{return v===undefined?'':false}};
+const App=window.Yerel||(Net?{eslesik:()=>!!sir(),coz:()=>sir(''),hazir(){},esles(t){const m=/^http:\/\/[\d.]+:\d+\/#[a-z0-9]{8}\.([a-z0-9]{26})$/.exec(t);return!!m&&sir(m[1])}}:null);
+const M=5,PW=210,PH=297;               // milimetre
+let pages=[],cur=0,sel=null,copies=1,mono=false,busy=false,key='',px=1;
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+function say(t,bad){$('msg').textContent=t;$('msg').className=bad?'bad':''}
+const dims=p=>p.yatay?[PH,PW]:[PW,PH];
+
+/* ---------- eşleşme ---------- */
+const store={get(){try{return localStorage.getItem('kod')||''}catch{return''}},set(v){try{localStorage.setItem('kod',v)}catch{}}};
+function show(ok){$('pair').hidden=ok;$('app').hidden=!ok;$('pairApp').hidden=!App;$('pairForm').hidden=!!App;$('getApp').hidden=!!App;$('unpair').hidden=!App;$('addHome').hidden=!(Net&&ios&&!navigator.standalone);draw()}
+async function check(){
+  let r;
+  try{r=await fetch('/api/durum',{headers:{'X-Kod':key}})}
+  catch{$('printer').textContent='Bilgisayara ulaşılamıyor. PC açık mı, aynı WiFi\'da mısın?';$('printer').className='bad';return 'net'}
+  const d=await r.json();
+  if(!r.ok)return d.error;
+  $('printer').className=d.error||d.offline?'bad':'';
+  $('printer').textContent=d.error||d.printer+(d.offline?' (kapalı görünüyor)':'');
+  return '';
+}
+async function start(k){
+  key=k.split('.')[0].trim().toLowerCase();
+  const e=await check();
+  if(e&&e!=='net'){show(false);return e}
+  if(!e)store.set(key);
+  show(true);return '';
+}
+$('pairForm').onsubmit=async e=>{e.preventDefault();$('pairMsg').textContent='';$('pairMsg').textContent=await start($('code').value)};
+async function boot(){
+  if(App){const ok=App.eslesik();$('printer').textContent=ok?'Bilgisayarla eşleşti.':'';show(ok);App.hazir();return}
+  const h=location.hash.slice(1);
+  if(h)history.replaceState(null,'','/');
+  const k=h||store.get();
+  if(!k)return show(false);
+  $('pairMsg').textContent=await start(k);
+}
+document.addEventListener('visibilitychange',()=>{if(!App&&!document.hidden&&key&&!$('app').hidden)check()});
+$('unpair').onclick=()=>{if(confirm('Başka bir bilgisayarla eşleştirmek ister misin?')){App.coz();show(false)}};
+function gotQR(t){
+  if(/^http:\/\/[\d.]+:\d+\/#[a-z0-9]{8}$/.test(t)){$('pairMsg').textContent='Bilgisayardaki program eski sürüm. Önce onu güncelle.';return true}
+  if(!App.esles(t))return false;
+  $('pairMsg').textContent='';$('printer').textContent='Bilgisayarla eşleşti.';show(true);return true;
+}
+let jsqr;
+const loadQR=()=>jsqr||=new Promise((ok,no)=>{const s=document.createElement('script');s.src='lib/jsQR.js';s.onload=ok;s.onerror=()=>{jsqr=null;no(new Error('Okuyucu açılamadı.'))};document.head.append(s)});
+function readQR(src,w,h){const c=document.createElement('canvas');const s=Math.min(1,900/Math.max(w,h));c.width=w*s;c.height=h*s;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(src,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height);return window.jsQR(d.data,c.width,c.height)?.data||''}
+let stream;
+function camOff(){stream?.getTracks().forEach(t=>t.stop());stream=null;$('cam').hidden=true}
+$('camNo').onclick=camOff;
+$('scan').onclick=async()=>{
+  $('pairMsg').textContent='';
+  try{await loadQR();stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}})}
+  catch{$('pairMsg').textContent='Kamera açılamadı. Kamera iznini ver ya da kare kodun fotoğrafını çekip seç.';return}
+  $('cam').hidden=false;const v=$('video');v.srcObject=stream;await v.play().catch(()=>{});
+  while(stream){
+    if(v.videoWidth){const t=readQR(v,v.videoWidth,v.videoHeight);if(t&&gotQR(t)){camOff();break}}
+    await new Promise(r=>setTimeout(r,180));
+  }
+};
+$('scanPhoto').onclick=()=>$('qrFile').click();
+$('qrFile').onchange=async()=>{const f=$('qrFile').files[0];$('qrFile').value='';if(!f)return;
+  try{await loadQR();const im=await loadImg(URL.createObjectURL(f));if(!gotQR(readQR(im,im.naturalWidth,im.naturalHeight)))throw 0}
+  catch{$('pairMsg').textContent='Bu fotoğrafta kare kod okunamadı. Daha yakından ve net çek.'}};
+
+/* ---------- dosya ekleme ---------- */
+async function loadImg(u){const im=new Image();im.src=u;await im.decode();return im}
+const toBlob=(c,q=.92)=>new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error('Bellek yetmedi, daha az dosyayla dene.')),'image/jpeg',q));
+function canvas(w,h){const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);return[c,x]}
+const isImg=f=>f.type.startsWith('image/')||/\.(jpe?g|png|webp|gif|bmp|heic|heif)$/i.test(f.name);
+let pdfjs;
+async function openPdf(f){
+  if(!pdfjs){pdfjs=await import(new URL('lib/pdf.min.mjs',document.baseURI).href);pdfjs.GlobalWorkerOptions.workerSrc=new URL('lib/pdf.worker.min.mjs',document.baseURI).href}
+  return pdfjs.getDocument({data:await f.arrayBuffer(),isEvalSupported:false,standardFontDataUrl:new URL('lib/fonts/',document.baseURI).href}).promise;
+}
+async function renderPdf(p,longPx){
+  const pg=await p.doc.getPage(p.no),v=pg.getViewport({scale:1}),vp=pg.getViewport({scale:longPx/Math.max(v.width,v.height)});
+  const [c,x]=canvas(vp.width,vp.height);await pg.render({canvasContext:x,viewport:vp,intent:'print'}).promise;return c;
+}
+async function setSrc(it,blob){
+  const im=await loadImg(URL.createObjectURL(blob));
+  Object.assign(it,{src:blob,srcUrl:im.src,sw:im.naturalWidth,sh:im.naturalHeight,rot:0,crop:{x:0,y:0,w:1,h:1},url:im.src,nw:im.naturalWidth,nh:im.naturalHeight});
+  return it;
+}
+function fit(it,x,y,w,h){const s=Math.min(w/it.nw,h/it.nh);it.w=it.nw*s;it.h=it.nh*s;it.x=x+(w-it.w)/2;it.y=y+(h-it.h)/2}
+function fitPage(p,it){const[W,H]=dims(p);fit(it,M,M,W-2*M,H-2*M)}
+async function addFiles(fs){
+  if(busy||!fs.length)return;
+  busy=true;say('Açılıyor…');draw();
+  const first=pages.length;let err='';
+  for(const f of fs){
+    try{
+      if(isImg(f)){
+        let im;try{im=await loadImg(URL.createObjectURL(f))}catch{throw new Error('Bu fotoğraf açılamadı: '+f.name)}
+        const s=Math.min(1,3300/Math.max(im.naturalWidth,im.naturalHeight));
+        const[c,x]=canvas(im.naturalWidth*s,im.naturalHeight*s);x.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(im.src);
+        const it=await setSrc({},await toBlob(c)),p={items:[it],yatay:it.nw>it.nh,ad:f.name};fitPage(p,it);pages.push(p);
+      }else if(/\.pdf$/i.test(f.name)||f.type==='application/pdf'){
+        let doc;try{doc=await openPdf(f)}catch{throw new Error('Bu PDF açılamadı, şifreli olabilir: '+f.name)}
+        const file=f.name.toLowerCase().endsWith('.pdf')?f:new File([f],f.name+'.pdf');
+        for(let no=1;no<=doc.numPages;no++){
+          const v=(await doc.getPage(no)).getViewport({scale:1});
+          const it={pdf:{doc,no},nw:v.width,nh:v.height},p={items:[it],yatay:v.width>v.height,ad:f.name,ham:{file,no,of:doc.numPages}};
+          const[W,H]=dims(p);fit(it,0,0,W,H);pages.push(p);
+        }
+      }else if(/\.(docx?|odt|rtf)$/i.test(f.name))pages.push({items:[],word:f,ad:f.name});
+      else throw new Error('Bu dosya türü desteklenmiyor: '+f.name);
+    }catch(e){err=e.message}
+  }
+  busy=false;say(err,true);
+  if(pages.length>first)go(first);else draw();
+}
+$('pick').onclick=$('add').onclick=()=>$('file').click();
+$('file').onchange=()=>{const f=[...$('file').files];$('file').value='';addFiles(f)};
+window.dosyaGeldi=async l=>{const o=[];for(const d of l){try{const r=await fetch(d.url);if(!r.ok)throw 0;const b=await r.blob();o.push(new File([b],d.ad,{type:d.tur||b.type}))}catch{say('Paylaşılan dosya açılamadı: '+d.ad,true)}}addFiles(o)};
+
+/* ---------- çizim ---------- */
+function go(i){cur=clamp(i,0,Math.max(0,pages.length-1));const p=pages[cur];sel=p&&!p.ham&&p.items.length===1?p.items[0]:null;draw()}
+function place(it){const e=it.el;if(e)Object.assign(e.style,{left:it.x*px+'px',top:it.y*px+'px',width:it.w*px+'px',height:it.h*px+'px'})}
+function draw(){
+  const has=pages.length>0,app=!$('app').hidden;
+  $('pick').hidden=has;$('edit').hidden=!has;$('foot').hidden=!app||(!has&&!$('msg').textContent);$('footBtns').hidden=!has;
+  $('go').disabled=$('add').disabled=$('pick').disabled=busy;
+  $('go').textContent=pages.length>1?pages.length+' sayfayı yazdır':'Yazdır';
+  if(!has||!app)return;
+  const p=pages[cur],[W,H]=dims(p),st=$('stage'),sh=$('sheet');
+  px=Math.min(st.clientWidth/W,(st.clientHeight-10)/H);
+  sh.style.cssText=`width:${W*px}px;height:${H*px}px;--m:${M*px}px`;sh.className=mono?'sb':'';
+  $('pno').textContent=`${cur+1} / ${pages.length}`;$('prev').hidden=$('next').hidden=pages.length<2;$('prev').disabled=cur===0;$('next').disabled=cur===pages.length-1;
+  $('land').setAttribute('aria-pressed',!!p.yatay);$('land').disabled=!!p.word||busy;$('delPage').disabled=busy;
+  sh.replaceChildren();
+  if(p.word){const d=document.createElement('p');d.className='word';d.textContent=p.ad+' — Word dosyasının önizlemesi yok, olduğu gibi basılır.';sh.append(d)}
+  for(const it of p.items){
+    const e=it.el=document.createElement('div');e.className='it'+(it===sel?' on':'');
+    const im=new Image();im.alt='';im.draggable=false;if(it.url)im.src=it.url;
+    const h=document.createElement('span');h.className='h';e.append(im,h);e.item=it;place(it);sh.append(e);
+    if(!it.url&&!it.loading){it.loading=true;renderPdf(it.pdf,1100).then(toBlob).then(b=>{it.url=URL.createObjectURL(b);if(pages[cur]?.items.includes(it))draw()}).catch(()=>say('Sayfa önizlemesi açılamadı.',true))}
+  }
+  $('tip').textContent=p.word?'':sel?'Sürükle taşı, iki parmakla ya da köşeden büyüt.':p.ham?'Olduğu gibi basılacak. Boyutunu değiştirmek için sayfaya dokun.':'Düzenlemek için fotoğrafa dokun.';
+  $('sel').hidden=!sel;$('gridRow').hidden=!pages.some(q=>!q.ham&&!q.word);
+  sizes();
+}
+const cm=v=>(v/10).toFixed(1).replace('.',',');
+const full=()=>{const p=pages[cur],[W,H]=dims(p),t={nw:sel.nw,nh:sel.nh};fit(t,0,0,W-2*M,H-2*M);return t.w};
+function sizes(){if(!sel)return;if(document.activeElement!==$('wcm'))$('wcm').value=cm(sel.w);if(document.activeElement!==$('hcm'))$('hcm').value=cm(sel.h);$('scale').value=Math.round(sel.w/full()*100)}
+function touched(){const p=pages[cur];if(p)p.ham=null}
+function resize(it,w){w=clamp(w,8,900);const h=w*it.nh/it.nw,cx=it.x+it.w/2,cy=it.y+it.h/2;it.w=w;it.h=h;it.x=cx-w/2;it.y=cy-h/2;keep(it);touched();place(it);sizes()}
+function keep(it){const[W,H]=dims(pages[cur]);it.x=clamp(it.x,8-it.w,W-8);it.y=clamp(it.y,8-it.h,H-8)}
+addEventListener('resize',()=>{if(!document.activeElement?.matches('input[type=text]'))draw()});
+
+/* ---------- parmak hareketleri ---------- */
+const pts=new Map();let g=null;
+const mm=e=>{const r=$('sheet').getBoundingClientRect();return{x:(e.clientX-r.left)/px,y:(e.clientY-r.top)/px}};
+function grab(){const a=[...pts.values()];g=a.length&&sel?{a:a.map(q=>({...q})),x:sel.x,y:sel.y,w:sel.w,h:sel.h,corner:a.length===1&&g?.corner}:null}
+$('sheet').onpointerdown=e=>{
+  if(busy)return;
+  const el=e.target.closest('.it');
+  if(!pts.size){
+    const n=el?el.item:null;
+    if(n!==sel){sel=n;draw()}
+    g={corner:e.target.className==='h'};
+  }
+  if(!sel)return;
+  $('sheet').setPointerCapture(e.pointerId);pts.set(e.pointerId,mm(e));grab();
+};
+$('sheet').onpointermove=e=>{
+  if(!pts.has(e.pointerId)||!g||!sel)return;
+  pts.set(e.pointerId,mm(e));const b=[...pts.values()],it=sel,[W,H]=dims(pages[cur]);
+  if(b.length>=2&&g.a.length>=2){
+    const d=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y),k=d(b[0],b[1])/Math.max(5,d(g.a[0],g.a[1]));
+    it.w=clamp(g.w*k,8,900);it.h=it.w*it.nh/it.nw;
+    it.x=g.x+g.w/2-it.w/2+(b[0].x+b[1].x-g.a[0].x-g.a[1].x)/2;it.y=g.y+g.h/2-it.h/2+(b[0].y+b[1].y-g.a[0].y-g.a[1].y)/2;
+  }else if(g.corner){
+    it.w=clamp(Math.max(g.w+b[0].x-g.a[0].x,(g.h+b[0].y-g.a[0].y)*it.nw/it.nh),8,900);it.h=it.w*it.nh/it.nw;
+  }else{
+    const dx=b[0].x-g.a[0].x,dy=b[0].y-g.a[0].y;
+    if(!g.moved&&Math.hypot(dx,dy)*px<4)return;
+    g.moved=true;it.x=g.x+dx;it.y=g.y+dy;
+    if(Math.abs(it.x+it.w/2-W/2)<2)it.x=(W-it.w)/2;
+    if(Math.abs(it.y+it.h/2-H/2)<2)it.y=(H-it.h)/2;
+  }
+  keep(it);touched();place(it);sizes();
+};
+$('sheet').onpointerup=$('sheet').onpointercancel=e=>{if(pts.delete(e.pointerId))pts.size?grab():(g=null)};
+
+/* ---------- düzenleme ---------- */
+// Kaynaktan döndürüp kırparak görünen resmi yeniden üretir.
+async function bake(it,rot,c){
+  const im=await loadImg(it.srcUrl),q=rot%180!==0,rw=q?it.sh:it.sw,rh=q?it.sw:it.sh;
+  const[k,x]=canvas(rw*c.w,rh*c.h);
+  x.translate(-rw*c.x+rw/2,-rh*c.y+rh/2);x.rotate(rot*Math.PI/180);x.drawImage(im,-it.sw/2,-it.sh/2);
+  return{url:URL.createObjectURL(await toBlob(k)),nw:k.width,nh:k.height,rot,crop:c};
+}
+async function solid(it){if(it.pdf){const b=await toBlob(await renderPdf(it.pdf,2400));it.pdf=null;await setSrc(it,b)}}
+async function work(fn){if(busy||!sel)return;busy=true;const it=sel;draw();try{await solid(it);await fn(it);touched()}catch(e){say(e.message||'Olmadı, tekrar dene.',true)}busy=false;draw()}
+$('rot').onclick=()=>work(async it=>{
+  const c=it.crop,cx=it.x+it.w/2,cy=it.y+it.h/2,w=it.h,h=it.w;
+  Object.assign(it,await bake(it,(it.rot+90)%360,{x:1-c.y-c.h,y:c.x,w:c.h,h:c.w}),{w,h,x:cx-w/2,y:cy-h/2});
+  const[W,H]=dims(pages[cur]);if(it.w>W||it.h>H)fitPage(pages[cur],it);
+});
+// En-boy oranına göre ortadan kırpıp tam santimle yerleştirir.
+const presets=[['Sayfaya sığdır'],['Yarım sayfa'],['10×15',100,150],['13×18',130,180],['Vesikalık 5×6',50,60]];
+$('presets').append(...presets.map(([t,a,b])=>{const e=document.createElement('button');e.textContent=t;e.onclick=()=>work(async it=>{
+  const p=pages[cur],[W,H]=dims(p),cx=it.x+it.w/2,cy=it.y+it.h/2;
+  if(!a){if(t[0]==='S')return fitPage(p,it);return p.yatay?fit(it,M,M,W/2-1.5*M,H-2*M):fit(it,M,M,W-2*M,H/2-1.5*M)}
+  const rw=it.rot%180?it.sh:it.sw,rh=it.rot%180?it.sw:it.sh,l=b!==60&&it.nw>it.nh,w=l?b:a,h=l?a:b,r=w/h*rh/rw;
+  let c={...it.crop};if(c.w/c.h>r){const n=c.h*r;c.x+=(c.w-n)/2;c.w=n}else{const n=c.w/r;c.y+=(c.h-n)/2;c.h=n}
+  Object.assign(it,await bake(it,it.rot,c),{w,h});
+  if(b===60&&p.items.length===1){it.x=it.y=M;return}
+  it.x=clamp(cx-w/2,M,Math.max(M,W-M-w));it.y=clamp(cy-h/2,M,Math.max(M,H-M-h));
+});return e}));
+$('scale').oninput=e=>resize(sel,full()*e.target.value/100);
+const num=e=>parseFloat(e.target.value.replace(',','.'))*10;
+$('wcm').onchange=e=>{const v=num(e);if(v>0)resize(sel,v);e.target.blur();sizes()};
+$('hcm').onchange=e=>{const v=num(e);if(v>0)resize(sel,v*sel.nw/sel.nh);e.target.blur();sizes()};
+$('del').onclick=()=>{if(busy)return;const p=pages[cur];p.items=p.items.filter(i=>i!==sel);sel=null;touched();if(!p.items.length)pages.splice(cur,1);go(cur)};
+$('delPage').onclick=()=>{pages.splice(cur,1);go(cur)};
+$('dup').onclick=()=>work(async it=>{
+  const p=pages[cur],[W,H]=dims(p),n={...it,el:null,crop:{...it.crop}};
+  for(let y=M;y+n.h<=H-M+.1;y+=1)for(let x=M;x+n.w<=W-M+.1;x+=1)
+    if(p.items.every(o=>x>=o.x+o.w+2||x+n.w+2<=o.x||y>=o.y+o.h+2||y+n.h+2<=o.y)){n.x=x;n.y=y;p.items.push(n);sel=n;return}
+  pages.splice(cur+1,0,{items:[n],yatay:p.yatay,ad:p.ad});cur++;sel=n;say('Bu sayfada yer kalmadı, yeni sayfaya kondu.');
+});
+$('land').onclick=()=>{const p=pages[cur];p.yatay=!p.yatay;touched();if(p.items.length===1)fitPage(p,p.items[0]);else for(const i of p.items)keep(i);draw()};
+$('prev').onclick=()=>go(cur-1);$('next').onclick=()=>go(cur+1);
+$('grid').onclick=e=>{
+  const n=+e.target.dataset.n;if(!n||busy)return;
+  const its=pages.filter(p=>!p.ham&&!p.word).flatMap(p=>p.items),out=[];
+  for(let i=0;i<its.length;i+=n){
+    const l=its.slice(i,i+n),p={items:l,yatay:n===1&&l[0].nw>l[0].nh,ad:'Fotoğraflar'},[W,H]=dims(p),c=n===4?2:1,r=n===1?1:2,w=(W-M*(c+1))/c,h=(H-M*(r+1))/r;
+    l.forEach((it,k)=>fit(it,M+(k%c)*(w+M),M+(k/c|0)*(h+M),w,h));out.push(p);
+  }
+  let done=false;pages=pages.flatMap(p=>p.ham||p.word?[p]:done?[]:(done=true,out));go(Math.max(0,pages.indexOf(out[0])));
+};
+const setC=n=>{copies=clamp(n,1,50);$('copies').textContent=copies};
+$('minus').onclick=()=>setC(copies-1);$('plus').onclick=()=>setC(copies+1);
+$('color').onclick=e=>{const v=e.target.dataset.v;if(!v)return;mono=v==='sb';for(const b of $('color').children)b.setAttribute('aria-pressed',b.dataset.v===v);draw()};
+
+/* ---------- kırpma ---------- */
+let cr=null;
+const drawCrop=()=>{const s=`left:${cr.x*100}%;top:${cr.y*100}%;width:${cr.w*100}%;height:${cr.h*100}%`;$('crect').style.cssText=s;$('chand').firstChild.style.cssText=s+';border:0;box-shadow:none;position:absolute'};
+{const d=document.createElement('div');d.id='crect';d.innerHTML='<i data-c="00"></i><i data-c="10"></i><i data-c="01"></i><i data-c="11"></i>';$('chand').append(d)}
+$('crop').onclick=()=>work(async it=>{
+  // Önizleme küçük çizilir ki ekran hemen açılsın.
+  const im=await loadImg(it.srcUrl),q=it.rot%180!==0,old=it.crop,k=Math.min(1,1400/Math.max(it.sw,it.sh)),b={nw:(q?it.sh:it.sw)*k,nh:(q?it.sw:it.sh)*k};
+  const cv=$('cimg'),x=cv.getContext('2d');cv.width=b.nw;cv.height=b.nh;x.translate(b.nw/2,b.nh/2);x.rotate(it.rot*Math.PI/180);x.drawImage(im,-it.sw*k/2,-it.sh*k/2,it.sw*k,it.sh*k);
+  $('cropper').hidden=false;
+  const a=$('carea'),s=Math.min((a.clientWidth-44)/b.nw,(a.clientHeight-44)/b.nh);$('cbox').style.cssText=`width:${b.nw*s}px;height:${b.nh*s}px`;
+  cr={...old};drawCrop();
+  const ok=await new Promise(r=>{$('cok').onclick=()=>r(true);$('cno').onclick=()=>r(false);$('call').onclick=()=>{cr={x:0,y:0,w:1,h:1};drawCrop()}});
+  $('cropper').hidden=true;
+  if(!ok)return;
+  const cx=it.x+it.w/2,cy=it.y+it.h/2,w=it.w*cr.w/old.w,h=it.h*cr.h/old.h;
+  Object.assign(it,await bake(it,it.rot,{...cr}),{w,h,x:cx-w/2,y:cy-h/2});it.h=it.w*it.nh/it.nw;keep(it);
+});
+let cg=null;
+$('chand').onpointerdown=e=>{const c=e.target.dataset.c;if(cg||(!c&&!e.target.closest('#crect')))return;$('chand').setPointerCapture(e.pointerId);cg={id:e.pointerId,c,x:e.clientX,y:e.clientY,o:{...cr}}};
+$('chand').onpointermove=e=>{
+  if(!cg||e.pointerId!==cg.id)return;
+  const r=$('cbox').getBoundingClientRect(),dx=(e.clientX-cg.x)/r.width,dy=(e.clientY-cg.y)/r.height,o=cg.o,m=.05;
+  if(!cg.c){cr.x=clamp(o.x+dx,0,1-o.w);cr.y=clamp(o.y+dy,0,1-o.h)}
+  else{
+    if(cg.c[0]==='0'){cr.x=clamp(o.x+dx,0,o.x+o.w-m);cr.w=o.x+o.w-cr.x}else cr.w=clamp(o.w+dx,m,1-o.x);
+    if(cg.c[1]==='0'){cr.y=clamp(o.y+dy,0,o.y+o.h-m);cr.h=o.y+o.h-cr.y}else cr.h=clamp(o.h+dy,m,1-o.y);
+  }
+  drawCrop();
+};
+$('chand').onpointerup=$('chand').onpointercancel=()=>cg=null;
+
+/* ---------- gönderme ---------- */
+// Safari'de canvas filtresi olmadığı için griye elle çevrilir.
+function gray(c,x){for(let y=0;y<c.height;y+=256){const h=Math.min(256,c.height-y),d=x.getImageData(0,y,c.width,h),a=d.data;for(let i=0;i<a.length;i+=4)a[i]=a[i+1]=a[i+2]=.2126*a[i]+.7152*a[i+1]+.0722*a[i+2];x.putImageData(d,0,y)}}
+async function build(){
+  const parcalar=[],data=[],raws=[];let last=null;
+  for(const[i,p]of pages.entries()){
+    if(pages.length>1)say(`Hazırlanıyor… ${i+1}/${pages.length}`);
+    if(p.word){raws.push(p.word);parcalar.push({ad:p.word.name,boyut:p.word.size});data.push(p.word);last=null;continue}
+    if(p.ham){
+      if(last&&last.file===p.ham.file&&p.ham.no===last.nos.at(-1)+1)last.nos.push(p.ham.no);
+      else{last={file:p.ham.file,of:p.ham.of,nos:[p.ham.no],part:{ad:p.ham.file.name}};parcalar.push(last.part);
+        const k=raws.indexOf(p.ham.file);if(k>=0)last.part.ayni=k+1;else{raws.push(p.ham.file);last.part.boyut=p.ham.file.size;data.push(p.ham.file)}}
+      const n=last.nos;last.part.sayfa=n.length===last.of?'':n.length>1?n[0]+'-'+n.at(-1):''+n[0];
+      continue;
+    }
+    last=null;const resimler=[];
+    for(const it of p.items){
+      const lim=Math.max(it.w,it.h)/25.4*250;
+      const im=it.pdf?await renderPdf(it.pdf,2400):await loadImg(it.url);
+      const iw=im.naturalWidth||im.width,ih=im.naturalHeight||im.height,s=Math.min(1,lim/Math.max(iw,ih));
+      const[c,x]=canvas(iw*s,ih*s);x.drawImage(im,0,0,c.width,c.height);if(mono)gray(c,x);
+      const b=await toBlob(c,.88);resimler.push({boyut:b.size,x:it.x,y:it.y,w:it.w,h:it.h});data.push(b);
+    }
+    parcalar.push({yatay:!!p.yatay,resimler});
+  }
+  const r=crypto.getRandomValues(new Uint8Array(16)),id=[...r].map(v=>'abcdefghijklmnopqrstuvwxyz234567'[v&31]).join('');
+  const ad=pages[0].ad+(new Set(pages.map(p=>p.ad)).size>1?' ve diğerleri':'');
+  const h=new TextEncoder().encode(JSON.stringify({id,zaman:Date.now(),ad,kopya:copies,sb:mono,parcalar}));
+  const n=new Uint8Array(4);new DataView(n.buffer).setUint32(0,h.length);
+  return{id,blob:new Blob([n,h,...data])};
+}
+const viaHttp=blob=>new Promise((ok,no)=>{
+  const x=new XMLHttpRequest();x.open('POST','/api/yazdir');x.setRequestHeader('X-Kod',key);
+  x.upload.onprogress=e=>{if(e.lengthComputable)say('Gönderiliyor… %'+Math.round(e.loaded/e.total*100))};
+  x.onerror=()=>no(new Error('Bilgisayara ulaşılamadı. Aynı WiFi\'da olduğundan emin ol.'));
+  x.onload=()=>{let d={};try{d=JSON.parse(x.responseText)}catch{}x.status===200?ok():no(new Error(d.error||'Bir şey ters gitti, tekrar dene.'))};
+  x.send(blob)});
+async function follow(id){
+  let miss=0;
+  for(;;){
+    await new Promise(r=>setTimeout(r,900));let j;
+    try{const r=await fetch('/api/is/'+id,{headers:{'X-Kod':key}});j=await r.json();if(!r.ok)throw 0;miss=0}
+    catch{if(++miss>8)throw new Error('Dosya gitti ama sonucu öğrenemedim. Yazıcıya bak.');continue}
+    if(j.state==='tamam')return;
+    if(j.state==='hata')throw new Error(j.error);
+    say(j.state==='sirada'?'Sırada bekliyor…':'Yazıcıya aktarılıyor…');
+  }
+}
+// PC programındaki relay.go ve uygulamadaki Gonderici.java ile aynı biçim.
+const NTFY='https://ntfy.sh',PART=1900000,utf=t=>new TextEncoder().encode(t),wait=ms=>new Promise(r=>setTimeout(r,ms));
+const derive=async w=>new Uint8Array(await crypto.subtle.digest('SHA-256',utf(`telefondan-yazdir|${w}|${sir()}`)));
+const topic=async w=>'yz'+[...(await derive(w)).slice(0,20)].map(b=>b.toString(16).padStart(2,'0')).join('');
+async function viaNet({id,blob}){
+  const k=await crypto.subtle.importKey('raw',await derive('sifre'),'AES-GCM',false,['encrypt','decrypt']);
+  const iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:utf('istek')},k,await blob.arrayBuffer());
+  const box=new Blob([iv,ct]);
+  if(box.size>18e6)throw new Error('Dosya internetten göndermek için çok büyük (en fazla 18 MB). Daha az sayfa seç.');
+  const seen={},stop=new AbortController(),rt=await topic('cevap');
+  (async()=>{
+    while(!stop.signal.aborted){
+      try{
+        const r=await fetch(`${NTFY}/${rt}/json?since=10m`,{signal:stop.signal,cache:'no-store'}),rd=r.body.getReader(),td=new TextDecoder();let buf='';
+        for(;;){
+          const{done,value}=await rd.read();if(done)break;
+          buf+=td.decode(value,{stream:true});const l=buf.split('\n');buf=l.pop();
+          for(const s of l)try{
+            const m=JSON.parse(s);if(m.event!=='message')continue;
+            const b=Uint8Array.from(atob(m.message),c=>c.charCodeAt(0));
+            const p=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12),additionalData:utf('cevap')},k,b.slice(12))));
+            if(p.id===id)seen[p.durum]=p;
+          }catch{}
+        }
+      }catch{}
+      if(!stop.signal.aborted)await wait(3000);
+    }
+  })();
+  try{
+    const n=Math.ceil(box.size/PART),to=await topic('istek');
+    for(let i=0;i<n;i++)for(let t=0;;t++){
+      const code=await new Promise(ok=>{
+        const x=new XMLHttpRequest();x.open('PUT',`${NTFY}/${to}?filename=${id}-${i}-${n}.bin&firebase=no`);x.timeout=120000;
+        x.upload.onprogress=e=>say('İnternetten gönderiliyor… %'+Math.min(100,Math.round((i*PART+e.loaded)/box.size*100)));
+        x.onload=()=>ok(x.status);x.onerror=x.ontimeout=()=>ok(0);x.send(box.slice(i*PART,(i+1)*PART));
+      });
+      if(code===200)break;
+      if(code===413||code===429&&t>1)throw new Error('Aradaki sunucunun ücretsiz sınırı doldu. Biraz sonra tekrar dene.');
+      if(t>1)throw new Error(code?`Aradaki sunucu cevap vermiyor (${code}). Biraz sonra dene.`:'Gönderilemedi. İnternet bağlantını kontrol et.');
+      await wait(code===429?6000:2000);
+    }
+    say('Bilgisayarın alması bekleniyor…');
+    for(let s=0;;s+=.5){
+      if(seen.hata)throw new Error(seen.hata.hata||'Yazdırılamadı.');
+      if(seen.tamam)return'Yazıcıya gönderildi ✓';
+      if(seen.alindi)say('Yazıcıya aktarılıyor…');
+      if(!seen.alindi&&s>40)return'Gönderildi ama bilgisayar cevap vermiyor. 3 saat içinde açılırsa basılır, tekrar gönderme.';
+      if(s>400)throw new Error('Dosya gitti ama sonucu öğrenemedim. Yazıcıya bak.');
+      await wait(500);
+    }
+  }finally{stop.abort()}
+}
+// Uygulamada dosyayı telefon tarafındaki kod şifreleyip yollar.
+async function viaApp({id,blob}){
+  App.basla(id);
+  for(let i=0;i<blob.size;i+=393216){
+    const u=await new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(f.result);f.onerror=no;f.readAsDataURL(blob.slice(i,i+393216))});
+    App.ekle(u.slice(u.indexOf(',')+1));
+  }
+  return new Promise((ok,no)=>{
+    window.yerelOlay=(t,m)=>{if(t==='tamam')ok('Yazıcıya gönderildi ✓');else if(t==='beklemede')ok(m);else if(t==='hata')no(new Error(m));else say(m)};
+    App.gonder();
+  });
+}
+$('go').onclick=async()=>{
+  if(busy||!pages.length)return;
+  busy=true;draw();say('Hazırlanıyor…');
+  try{
+    const j=await build();let m='Yazıcıya gönderildi ✓';
+    if(App)m=await(Net?viaNet:viaApp)(j);else{await viaHttp(j.blob);await follow(j.id)}
+    pages=[];sel=null;cur=0;setC(1);say(m);
+  }catch(e){say(e.message||'Olmadı, tekrar dene.',true)}
+  busy=false;draw();
+};
+addEventListener('hashchange',()=>{if(location.hash.length>1)boot()});
+if(ios){const a=$('getApp').firstChild;a.href='https://aoidjfjf.github.io/telefondan-yazdir/';a.textContent='Evde değilken de yazdırmak için bu sayfayı kullan'}
+boot();
+</script>
+</body>
+</html>

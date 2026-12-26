@@ -5,9 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0f5c4d">
 <title>Yazdır</title>
-<link rel="manifest" href="/manifest.json">
-<link rel="icon" href="/icon.png">
-<link rel="apple-touch-icon" href="/icon.png">
+<meta name="apple-mobile-web-app-title" content="Yazdır">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
 <style>
 :root{--bg:#f4f6f5;--card:#fff;--ink:#16211e;--soft:#5b6b66;--line:#d0d9d5;--main:#0f5c4d;--on:#fff;--bad:#b3261e;--tint:#e3efeb}
 @media(prefers-color-scheme:dark){:root{--bg:#101614;--card:#1a2220;--ink:#e8efec;--soft:#9fb0aa;--line:#33403c;--main:#6fcab4;--on:#06241d;--bad:#ff8a80;--tint:#20332e}}
@@ -82,6 +84,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--main);outline-o
   <section id="pair" hidden>
     <h1>Bilgisayarla eşleştir</h1>
     <div id="pairApp" hidden>
+      <p id="addHome" hidden><b>Önce ana ekrana ekle:</b> Safari'de Paylaş düğmesine bas, "Ana Ekrana Ekle" de. Sonra ana ekrandaki Yazdır simgesinden aç ve orada eşleştir.</p>
       <p>Yazıcının bağlı olduğu bilgisayarda Telefondan Yazdır programını aç. Paneldeki kare kodu buradan okut. Bir kez yapman yeter.</p>
       <div class="stack"><button class="go" id="scan">Kare kodu okut</button><button id="scanPhoto">Kare kodun fotoğrafını seç</button></div>
     </div>
@@ -127,7 +130,11 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--main);outline-o
 <div class="over" id="cam" hidden><div class="area"><video id="video" playsinline muted></video></div><div class="bar"><button id="camNo">Vazgeç</button></div></div>
 
 <script>
-const $=i=>document.getElementById(i),App=window.Yerel;
+const $=i=>document.getElementById(i);
+// İnternet sayfası sürümü (iPhone için): eşleşme tarayıcıda durur, dosya şifrelenip aktarma sunucusundan geçer.
+const Net=!!document.querySelector('meta[name=yol][content=internet]'),ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
+const sir=v=>{try{if(v===undefined)return localStorage.getItem('sir')||'';v?localStorage.setItem('sir',v):localStorage.removeItem('sir');return true}catch{return v===undefined?'':false}};
+const App=window.Yerel||(Net?{eslesik:()=>!!sir(),coz:()=>sir(''),hazir(){},esles(t){const m=/^http:\/\/[\d.]+:\d+\/#[a-z0-9]{8}\.([a-z0-9]{26})$/.exec(t);return!!m&&sir(m[1])}}:null);
 const M=5,PW=210,PH=297;               // milimetre
 let pages=[],cur=0,sel=null,copies=1,mono=false,busy=false,key='',px=1;
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -136,7 +143,7 @@ const dims=p=>p.yatay?[PH,PW]:[PW,PH];
 
 /* ---------- eşleşme ---------- */
 const store={get(){try{return localStorage.getItem('kod')||''}catch{return''}},set(v){try{localStorage.setItem('kod',v)}catch{}}};
-function show(ok){$('pair').hidden=ok;$('app').hidden=!ok;$('pairApp').hidden=!App;$('pairForm').hidden=!!App;$('getApp').hidden=!!App;$('unpair').hidden=!App;draw()}
+function show(ok){$('pair').hidden=ok;$('app').hidden=!ok;$('pairApp').hidden=!App;$('pairForm').hidden=!!App;$('getApp').hidden=!!App;$('unpair').hidden=!App;$('addHome').hidden=!(Net&&ios&&!navigator.standalone);draw()}
 async function check(){
   let r;
   try{r=await fetch('/api/durum',{headers:{'X-Kod':key}})}
@@ -171,7 +178,7 @@ function gotQR(t){
   $('pairMsg').textContent='';$('printer').textContent='Bilgisayarla eşleşti.';show(true);return true;
 }
 let jsqr;
-const loadQR=()=>jsqr||=new Promise((ok,no)=>{const s=document.createElement('script');s.src='/lib/jsQR.js';s.onload=ok;s.onerror=()=>{jsqr=null;no(new Error('Okuyucu açılamadı.'))};document.head.append(s)});
+const loadQR=()=>jsqr||=new Promise((ok,no)=>{const s=document.createElement('script');s.src='lib/jsQR.js';s.onload=ok;s.onerror=()=>{jsqr=null;no(new Error('Okuyucu açılamadı.'))};document.head.append(s)});
 function readQR(src,w,h){const c=document.createElement('canvas');const s=Math.min(1,900/Math.max(w,h));c.width=w*s;c.height=h*s;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(src,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height);return window.jsQR(d.data,c.width,c.height)?.data||''}
 let stream;
 function camOff(){stream?.getTracks().forEach(t=>t.stop());stream=null;$('cam').hidden=true}
@@ -198,8 +205,8 @@ function canvas(w,h){const c=document.createElement('canvas');c.width=Math.max(1
 const isImg=f=>f.type.startsWith('image/')||/\.(jpe?g|png|webp|gif|bmp|heic|heif)$/i.test(f.name);
 let pdfjs;
 async function openPdf(f){
-  if(!pdfjs){pdfjs=await import('/lib/pdf.min.mjs');pdfjs.GlobalWorkerOptions.workerSrc='/lib/pdf.worker.min.mjs'}
-  return pdfjs.getDocument({data:await f.arrayBuffer(),isEvalSupported:false,standardFontDataUrl:new URL('/lib/fonts/',location.href).href}).promise;
+  if(!pdfjs){pdfjs=await import(new URL('lib/pdf.min.mjs',document.baseURI).href);pdfjs.GlobalWorkerOptions.workerSrc=new URL('lib/pdf.worker.min.mjs',document.baseURI).href}
+  return pdfjs.getDocument({data:await f.arrayBuffer(),isEvalSupported:false,standardFontDataUrl:new URL('lib/fonts/',document.baseURI).href}).promise;
 }
 async function renderPdf(p,longPx){
   const pg=await p.doc.getPage(p.no),v=pg.getViewport({scale:1}),vp=pg.getViewport({scale:longPx/Math.max(v.width,v.height)});
@@ -396,6 +403,8 @@ $('chand').onpointermove=e=>{
 $('chand').onpointerup=$('chand').onpointercancel=()=>cg=null;
 
 /* ---------- gönderme ---------- */
+// Safari'de canvas filtresi olmadığı için griye elle çevrilir.
+function gray(c,x){for(let y=0;y<c.height;y+=256){const h=Math.min(256,c.height-y),d=x.getImageData(0,y,c.width,h),a=d.data;for(let i=0;i<a.length;i+=4)a[i]=a[i+1]=a[i+2]=.2126*a[i]+.7152*a[i+1]+.0722*a[i+2];x.putImageData(d,0,y)}}
 async function build(){
   const parcalar=[],data=[],raws=[];let last=null;
   for(const[i,p]of pages.entries()){
@@ -413,7 +422,7 @@ async function build(){
       const lim=Math.max(it.w,it.h)/25.4*250;
       const im=it.pdf?await renderPdf(it.pdf,2400):await loadImg(it.url);
       const iw=im.naturalWidth||im.width,ih=im.naturalHeight||im.height,s=Math.min(1,lim/Math.max(iw,ih));
-      const[c,x]=canvas(iw*s,ih*s);if(mono)x.filter='grayscale(1)';x.drawImage(im,0,0,c.width,c.height);
+      const[c,x]=canvas(iw*s,ih*s);x.drawImage(im,0,0,c.width,c.height);if(mono)gray(c,x);
       const b=await toBlob(c,.88);resimler.push({boyut:b.size,x:it.x,y:it.y,w:it.w,h:it.h});data.push(b);
     }
     parcalar.push({yatay:!!p.yatay,resimler});
@@ -441,6 +450,58 @@ async function follow(id){
     say(j.state==='sirada'?'Sırada bekliyor…':'Yazıcıya aktarılıyor…');
   }
 }
+// PC programındaki relay.go ve uygulamadaki Gonderici.java ile aynı biçim.
+const NTFY='https://ntfy.sh',PART=1900000,utf=t=>new TextEncoder().encode(t),wait=ms=>new Promise(r=>setTimeout(r,ms));
+const derive=async w=>new Uint8Array(await crypto.subtle.digest('SHA-256',utf(`telefondan-yazdir|${w}|${sir()}`)));
+const topic=async w=>'yz'+[...(await derive(w)).slice(0,20)].map(b=>b.toString(16).padStart(2,'0')).join('');
+async function viaNet({id,blob}){
+  const k=await crypto.subtle.importKey('raw',await derive('sifre'),'AES-GCM',false,['encrypt','decrypt']);
+  const iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:utf('istek')},k,await blob.arrayBuffer());
+  const box=new Blob([iv,ct]);
+  if(box.size>18e6)throw new Error('Dosya internetten göndermek için çok büyük (en fazla 18 MB). Daha az sayfa seç.');
+  const seen={},stop=new AbortController(),rt=await topic('cevap');
+  (async()=>{
+    while(!stop.signal.aborted){
+      try{
+        const r=await fetch(`${NTFY}/${rt}/json?since=10m`,{signal:stop.signal,cache:'no-store'}),rd=r.body.getReader(),td=new TextDecoder();let buf='';
+        for(;;){
+          const{done,value}=await rd.read();if(done)break;
+          buf+=td.decode(value,{stream:true});const l=buf.split('\n');buf=l.pop();
+          for(const s of l)try{
+            const m=JSON.parse(s);if(m.event!=='message')continue;
+            const b=Uint8Array.from(atob(m.message),c=>c.charCodeAt(0));
+            const p=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12),additionalData:utf('cevap')},k,b.slice(12))));
+            if(p.id===id)seen[p.durum]=p;
+          }catch{}
+        }
+      }catch{}
+      if(!stop.signal.aborted)await wait(3000);
+    }
+  })();
+  try{
+    const n=Math.ceil(box.size/PART),to=await topic('istek');
+    for(let i=0;i<n;i++)for(let t=0;;t++){
+      const code=await new Promise(ok=>{
+        const x=new XMLHttpRequest();x.open('PUT',`${NTFY}/${to}?filename=${id}-${i}-${n}.bin&firebase=no`);x.timeout=120000;
+        x.upload.onprogress=e=>say('İnternetten gönderiliyor… %'+Math.min(100,Math.round((i*PART+e.loaded)/box.size*100)));
+        x.onload=()=>ok(x.status);x.onerror=x.ontimeout=()=>ok(0);x.send(box.slice(i*PART,(i+1)*PART));
+      });
+      if(code===200)break;
+      if(code===413||code===429&&t>1)throw new Error('Aradaki sunucunun ücretsiz sınırı doldu. Biraz sonra tekrar dene.');
+      if(t>1)throw new Error(code?`Aradaki sunucu cevap vermiyor (${code}). Biraz sonra dene.`:'Gönderilemedi. İnternet bağlantını kontrol et.');
+      await wait(code===429?6000:2000);
+    }
+    say('Bilgisayarın alması bekleniyor…');
+    for(let s=0;;s+=.5){
+      if(seen.hata)throw new Error(seen.hata.hata||'Yazdırılamadı.');
+      if(seen.tamam)return'Yazıcıya gönderildi ✓';
+      if(seen.alindi)say('Yazıcıya aktarılıyor…');
+      if(!seen.alindi&&s>40)return'Gönderildi ama bilgisayar cevap vermiyor. 3 saat içinde açılırsa basılır, tekrar gönderme.';
+      if(s>400)throw new Error('Dosya gitti ama sonucu öğrenemedim. Yazıcıya bak.');
+      await wait(500);
+    }
+  }finally{stop.abort()}
+}
 // Uygulamada dosyayı telefon tarafındaki kod şifreleyip yollar.
 async function viaApp({id,blob}){
   App.basla(id);
@@ -458,12 +519,13 @@ $('go').onclick=async()=>{
   busy=true;draw();say('Hazırlanıyor…');
   try{
     const j=await build();let m='Yazıcıya gönderildi ✓';
-    if(App)m=await viaApp(j);else{await viaHttp(j.blob);await follow(j.id)}
+    if(App)m=await(Net?viaNet:viaApp)(j);else{await viaHttp(j.blob);await follow(j.id)}
     pages=[];sel=null;cur=0;setC(1);say(m);
   }catch(e){say(e.message||'Olmadı, tekrar dene.',true)}
   busy=false;draw();
 };
 addEventListener('hashchange',()=>{if(location.hash.length>1)boot()});
+if(ios){const a=$('getApp').firstChild;a.href='https://aoidjfjf.github.io/telefondan-yazdir/';a.textContent='Evde değilken de yazdırmak için bu sayfayı kullan'}
 boot();
 </script>
 </body>
