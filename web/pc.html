@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Telefondan Yazdır</title>
+<link rel="icon" href="/icon.png">
+<style>
+:root{--bg:#f4f6f5;--card:#fff;--ink:#16211e;--soft:#5b6b66;--line:#d8dfdc;--main:#0f5c4d;--on:#fff;--bad:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#101614;--card:#1a2220;--ink:#e8efec;--soft:#9fb0aa;--line:#33403c;--main:#6fcab4;--on:#06241d;--bad:#ff8a80}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:940px;margin:0 auto;padding:36px 24px;display:grid;grid-template-columns:320px 1fr;gap:44px}
+@media(max-width:760px){main{grid-template-columns:1fr}}
+h1{font-size:28px;margin:0 0 6px;grid-column:1/-1}
+h2{font-size:18px;margin:0 0 10px}
+section+section{margin-top:30px}
+p{margin:0 0 10px}
+.soft{color:var(--soft)}
+.bad{color:var(--bad)}
+.qr{background:#fff;padding:10px;border-radius:14px;border:1px solid var(--line);display:block;width:100%;aspect-ratio:1}
+code{font:600 17px ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+select,button{font:inherit;color:inherit;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card)}
+select{width:100%;margin-bottom:10px}
+button{cursor:pointer}
+button.main{background:var(--main);color:var(--on);border-color:var(--main);font-weight:600}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--main);outline-offset:2px}
+label.chk{display:flex;gap:10px;align-items:center;cursor:pointer}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--main)}
+table{width:100%;border-collapse:collapse}
+td{padding:8px 8px 8px 0;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+td:first-child{white-space:nowrap;width:60px}
+#msg{min-height:1.5em;grid-column:1/-1;margin:0;font-weight:600}
+</style>
+</head>
+<body>
+<main>
+  <h1>Telefondan Yazdır</h1>
+  <div>
+    <img class="qr" id="qr" alt="Telefonun kamerasıyla okutulacak kare kod" src="/pc/qr.png">
+    <p style="margin-top:14px">Telefonu bu bilgisayarla aynı WiFi'a bağla, kamerayla kare kodu okut.</p>
+    <p class="soft">Kod okunmazsa telefonun tarayıcısına yaz:<br><code id="url"></code><br>Eşleşme kodu: <code id="key"></code></p>
+    <button id="newKey">Kodu değiştir</button>
+  </div>
+  <div>
+    <section>
+      <h2><label for="printer">Yazıcı</label></h2>
+      <select id="printer"></select>
+      <p id="perr" class="bad"></p>
+      <button class="main" id="test">Test sayfası bas</button>
+    </section>
+    <section>
+      <h2>Telefon bağlanamıyorsa</h2>
+      <p class="soft">Windows güvenlik duvarı engelliyor olabilir. Buna basınca Windows onay ister, Evet de. İzin sadece ev ağındaki cihazlar içindir.</p>
+      <button id="fw">Güvenlik duvarına izin ekle</button>
+    </section>
+    <section>
+      <label class="chk"><input type="checkbox" id="auto"> Bilgisayar açılınca kendiliğinden başlasın</label>
+    </section>
+    <section>
+      <h2>Son işler</h2>
+      <p class="soft" id="none">Henüz bir şey yazdırılmadı.</p>
+      <table id="jobs"></table>
+    </section>
+  </div>
+  <p id="msg" role="status"></p>
+</main>
+<script>
+const $=i=>document.getElementById(i);
+const S={sirada:'Sırada',basiliyor:'Aktarılıyor',tamam:'Yazıcıya gönderildi',hata:'Hata'};
+let last='',qrFor='';
+function say(t,bad){$('msg').textContent=t;$('msg').className=bad?'bad':''}
+async function post(p,value,ok){
+  try{const r=await fetch(p,{method:'POST',headers:{'X-Panel':'1','Content-Type':'application/json'},body:JSON.stringify({value})});
+    const d=await r.json();if(!r.ok)throw new Error(d.error);say(ok||'')}
+  catch(e){say(e.message,true)}
+  load();
+}
+async function load(){
+  let d;
+  try{d=await(await fetch('/pc/durum')).json()}catch{say('Program kapanmış. Yeniden aç.',true);return}
+  if(qrFor!==d.url+d.key){qrFor=d.url+d.key;$('qr').src='/pc/qr.png?'+Date.now()}
+  $('url').textContent=d.url;$('key').textContent=d.key;$('auto').checked=d.autostart;
+  $('perr').textContent=d.printerError||(d.printers.length?'':'Bu bilgisayarda yazıcı bulunamadı. Önce yazıcının sürücüsünü kur.');
+  const sig=JSON.stringify([d.printers,d.selected]);
+  if(sig!==last){last=sig;
+    const o=(v,t)=>{const e=document.createElement('option');e.value=v;e.textContent=t;return e};
+    const def=d.printers.find(p=>p.default);
+    const list=[o('','Windows varsayılanı'+(def?' ('+def.name+')':''))];
+    for(const p of d.printers)list.push(o(p.name,p.name+(p.offline?' (kapalı görünüyor)':'')));
+    if(d.selected&&!d.printers.some(p=>p.name===d.selected))list.push(o(d.selected,d.selected+' (bulunamadı)'));
+    $('printer').replaceChildren(...list);$('printer').value=d.selected}
+  $('none').hidden=d.jobs.length>0;
+  $('jobs').replaceChildren(...d.jobs.map(j=>{const tr=document.createElement('tr');
+    for(const t of[j.time,j.name,j.error||S[j.state]]){const td=document.createElement('td');td.textContent=t;tr.append(td)}
+    if(j.state==='hata')tr.lastChild.className='bad';return tr}));
+}
+$('printer').onchange=e=>post('/pc/yazici',e.target.value,'Yazıcı kaydedildi.');
+$('test').onclick=()=>post('/pc/test','','Test sayfası sıraya alındı.');
+$('fw').onclick=()=>post('/pc/guvenlik-duvari','','Tamam. Telefondan tekrar dene.');
+$('auto').onchange=e=>post('/pc/otomatik',e.target.checked?'1':'0',e.target.checked?'Artık bilgisayarla birlikte açılacak.':'Kapatıldı.');
+$('newKey').onclick=()=>{if(confirm('Eski kodla eşleşen telefonlar yeniden eşleşmek zorunda kalır. Değiştirilsin mi?'))post('/pc/kod','','Kod değişti.')};
+load();setInterval(load,2500);
+</script>
+</body>
+</html>

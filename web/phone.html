@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f5c4d">
+<title>Yazdır</title>
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon.png">
+<link rel="apple-touch-icon" href="/icon.png">
+<style>
+:root{--bg:#f4f6f5;--card:#fff;--ink:#16211e;--soft:#5b6b66;--line:#d8dfdc;--main:#0f5c4d;--on:#fff;--bad:#b3261e;--tint:#e3efeb}
+@media(prefers-color-scheme:dark){:root{--bg:#101614;--card:#1a2220;--ink:#e8efec;--soft:#9fb0aa;--line:#33403c;--main:#6fcab4;--on:#06241d;--bad:#ff8a80;--tint:#20332e}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 system-ui,sans-serif}
+main{max-width:520px;margin:0 auto;padding:20px 16px 130px}
+h1{font-size:26px;margin:0}
+[hidden]{display:none!important}
+.printer{color:var(--soft);margin:2px 0 20px;overflow-wrap:anywhere}
+.printer.bad,.bad{color:var(--bad)}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--main);outline-offset:2px}
+.pick{display:block;width:100%;padding:30px 16px;border:2px dashed var(--main);border-radius:14px;background:var(--tint);font-weight:600;font-size:19px}
+.pick small{display:block;font-weight:400;font-size:15px;color:var(--soft);margin-top:4px}
+ul{list-style:none;margin:14px 0 0;padding:0}
+li{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;margin-bottom:8px}
+li img,li .ext{width:46px;height:46px;border-radius:8px;object-fit:cover;flex:none}
+li .ext{display:grid;place-items:center;background:var(--tint);font-size:12px;font-weight:700}
+li span.n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+li button{width:44px;height:44px;border:0;background:none;font-size:22px;color:var(--soft);flex:none}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
+.step{display:flex;align-items:center;gap:6px}
+.step button{width:46px;height:46px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:22px}
+.step output{min-width:36px;text-align:center;font-weight:600;font-size:19px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:var(--card);padding:11px 14px}
+.seg button[aria-pressed=true]{background:var(--main);color:var(--on)}
+input[type=text]{width:130px;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.foot{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
+.foot div{max-width:520px;margin:0 auto}
+.go{width:100%;padding:16px;border:0;border-radius:12px;background:var(--main);color:var(--on);font-weight:700;font-size:19px}
+.go:disabled{opacity:.45}
+#msg{margin:0 0 10px;font-weight:600}
+#msg:empty{display:none}
+#pair input{width:100%;font-size:24px;letter-spacing:.12em;margin:14px 0}
+</style>
+</head>
+<body>
+<main>
+  <section id="pair" hidden>
+    <h1>Eşleştir</h1>
+    <p>Bilgisayardaki panelde yazan 8 haneli kodu gir ya da oradaki kare kodu telefonun kamerasıyla okut.</p>
+    <form id="pairForm">
+      <input type="text" id="code" aria-label="Eşleşme kodu" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="8">
+      <button class="go">Bağlan</button>
+      <p id="pairMsg" class="bad" role="alert"></p>
+    </form>
+  </section>
+  <section id="app" hidden>
+    <h1>Yazdır</h1>
+    <p class="printer" id="printer">Yazıcıya bakılıyor…</p>
+    <input type="file" id="file" multiple hidden accept="image/*,application/pdf,.pdf,.doc,.docx,.odt,.rtf">
+    <button class="pick" id="pick">Dosya seç<small>Fotoğraf, PDF ya da Word</small></button>
+    <ul id="list"></ul>
+    <div id="opts" hidden>
+      <div class="row"><span>Kopya</span><div class="step"><button id="minus" aria-label="Azalt">−</button><output id="copies">1</output><button id="plus" aria-label="Artır">+</button></div></div>
+      <div class="row"><span>Renk</span><div class="seg" id="color"><button data-v="renkli" aria-pressed="true">Renkli</button><button data-v="sb" aria-pressed="false">Siyah-beyaz</button></div></div>
+      <div class="row" id="pagesRow"><label for="pages">Sayfalar</label><input type="text" id="pages" placeholder="Hepsi (1-3)" inputmode="text" autocomplete="off"></div>
+    </div>
+  </section>
+</main>
+<div class="foot" id="foot" hidden><div><p id="msg" role="status"></p><button class="go" id="go" disabled>Yazdır</button></div></div>
+<script>
+const $=i=>document.getElementById(i);
+let key='',files=[],copies=1,color='renkli',busy=false;
+const store={get(){try{return localStorage.getItem('kod')||''}catch{return''}},set(v){try{localStorage.setItem('kod',v)}catch{}}};
+function say(t,bad){$('msg').textContent=t;$('msg').className=bad?'bad':''}
+function show(paired){$('pair').hidden=paired;$('app').hidden=$('foot').hidden=!paired}
+
+async function check(){
+  let r;
+  try{r=await fetch('/api/durum',{headers:{'X-Kod':key}})}
+  catch{$('printer').textContent='Bilgisayara ulaşılamıyor. PC açık mı, aynı WiFi\'da mısın?';$('printer').className='printer bad';return 'net'}
+  const d=await r.json();
+  if(!r.ok)return d.error;
+  $('printer').className='printer'+(d.error||d.offline?' bad':'');
+  $('printer').textContent=d.error||d.printer+(d.offline?' (kapalı görünüyor)':'');
+  return '';
+}
+async function start(k){
+  key=k.trim().toLowerCase();
+  const e=await check();
+  if(e&&e!=='net'){show(false);return e}
+  if(!e)store.set(key);
+  show(true);return '';
+}
+$('pairForm').onsubmit=async ev=>{ev.preventDefault();$('pairMsg').textContent='';$('pairMsg').textContent=await start($('code').value)};
+async function boot(){
+  const h=location.hash.slice(1);
+  if(h)history.replaceState(null,'','/');
+  const k=h||store.get();
+  if(!k)return show(false);
+  $('pairMsg').textContent=await start(k);
+}
+addEventListener('hashchange',()=>{if(location.hash.length>1)boot()});
+boot();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&key&&!$('app').hidden)check()});
+
+const isImg=f=>f.type.startsWith('image/')||/\.(jpe?g|png|webp|heic|heif|gif|bmp)$/i.test(f.name);
+$('pick').onclick=()=>$('file').click();
+$('file').onchange=()=>{for(const f of $('file').files)files.push({f,url:isImg(f)?URL.createObjectURL(f):''});$('file').value='';say('');draw()};
+function draw(){
+  $('list').replaceChildren(...files.map((x,i)=>{
+    const li=document.createElement('li');let t;
+    if(x.url){t=new Image();t.src=x.url;t.alt=''}else{t=document.createElement('span');t.className='ext';t.textContent=(x.f.name.split('.').pop()||'').slice(0,4).toUpperCase()}
+    const n=document.createElement('span');n.className='n';n.textContent=x.f.name;
+    const b=document.createElement('button');b.textContent='×';b.ariaLabel=x.f.name+' dosyasını çıkar';b.disabled=busy;
+    b.onclick=()=>{if(x.url)URL.revokeObjectURL(x.url);files.splice(i,1);draw()};
+    li.append(t,n,b);return li}));
+  $('opts').hidden=!files.length;if(!files.length)$('pages').value='';
+  $('pagesRow').hidden=!(files.length===1&&!files[0].url);
+  $('go').disabled=busy||!files.length;
+  $('go').textContent=files.length>1?files.length+' dosyayı yazdır':'Yazdır';
+}
+const setC=n=>{copies=Math.min(50,Math.max(1,n));$('copies').textContent=copies};
+$('minus').onclick=()=>setC(copies-1);$('plus').onclick=()=>setC(copies+1);
+$('color').onclick=e=>{const v=e.target.dataset.v;if(!v)return;color=v;for(const b of $('color').children)b.setAttribute('aria-pressed',b.dataset.v===v)};
+
+// Fotoğrafı küçültüp JPEG yapar: dönme bilgisi düzelir, gönderim hızlanır.
+async function shrink(f){
+  const url=URL.createObjectURL(f);
+  try{
+    const im=new Image();im.src=url;await im.decode();
+    const s=Math.min(1,3300/Math.max(im.naturalWidth,im.naturalHeight));
+    const c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.naturalWidth*s));c.height=Math.max(1,Math.round(im.naturalHeight*s));
+    const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);
+    const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.92));
+    if(!b)throw 0;return b;
+  }catch{throw new Error('Bu fotoğraf açılamadı: '+f.name)}
+  finally{URL.revokeObjectURL(url)}
+}
+function send(fd){return new Promise((ok,no)=>{
+  const x=new XMLHttpRequest();x.open('POST','/api/yazdir');x.setRequestHeader('X-Kod',key);
+  x.upload.onprogress=e=>{if(e.lengthComputable)say('Gönderiliyor… %'+Math.round(e.loaded/e.total*100))};
+  x.onerror=()=>no(new Error('Bilgisayara ulaşılamadı. Aynı WiFi\'da olduğundan emin ol.'));
+  x.onload=()=>{let d={};try{d=JSON.parse(x.responseText)}catch{}x.status===200?ok(d.id):no(new Error(d.error||'Bir şey ters gitti, tekrar dene.'))};
+  x.send(fd)})}
+async function follow(id){
+  let miss=0;
+  for(;;){
+    await new Promise(r=>setTimeout(r,900));
+    let j;
+    try{const r=await fetch('/api/is/'+id,{headers:{'X-Kod':key}});j=await r.json();if(!r.ok)throw new Error(j.error);miss=0}
+    catch{if(++miss>8)throw new Error('Dosya gitti ama sonucu öğrenemedim. Yazıcıya bak.');continue}
+    if(j.state==='tamam')return;
+    if(j.state==='hata')throw new Error(j.error);
+    say(j.state==='sirada'?'Sırada bekliyor…':'Yazıcıya aktarılıyor…');
+  }
+}
+$('go').onclick=async()=>{
+  if(busy||!files.length)return;
+  busy=true;draw();say('Hazırlanıyor…');
+  try{
+    const fd=new FormData();
+    fd.append('kopya',copies);fd.append('renk',color);
+    if(!$('pagesRow').hidden)fd.append('sayfa',$('pages').value);
+    for(const x of files){
+      if(x.url)fd.append('dosya',await shrink(x.f),x.f.name.replace(/\.[^.]*$/,'')+'.jpg');
+      else fd.append('dosya',x.f,x.f.name);
+    }
+    await follow(await send(fd));
+    for(const x of files)if(x.url)URL.revokeObjectURL(x.url);
+    files=[];setC(1);$('pages').value='';
+    say('Yazıcıya gönderildi ✓');
+  }catch(e){say(e.message,true)}
+  busy=false;draw();
+};
+</script>
+</body>
+</html>

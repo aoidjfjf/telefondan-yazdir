@@ -1,0 +1,50 @@
+name: Windows testi
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: '1.26', cache: false }
+      - name: Derle
+        shell: bash
+        run: CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -H windowsgui" -o TelefondanYazdir.exe .
+      - name: Sanal yaziciya bas
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          Get-Printer | Format-Table Name,DriverName,PortName
+          $out='C:\cikti.pdf'
+          Add-PrinterPort -Name $out
+          Add-Printer -Name 'Test Yazici' -DriverName 'Microsoft Print To PDF' -PortName $out
+          Start-Process .\TelefondanYazdir.exe -ArgumentList '--arka'
+          Start-Sleep 5
+          $b='http://localhost:8631'; $h=@{'X-Panel'='1'}
+          try {
+            $d=Invoke-RestMethod "$b/pc/durum"; $d | ConvertTo-Json -Depth 5
+            if ($d.printers.name -notcontains 'Test Yazici') { throw 'yazici listede yok' }
+            Invoke-RestMethod "$b/pc/yazici" -Method Post -Headers $h -Body '{"value":"Test Yazici"}'
+            function Bekle($ad) {
+              foreach ($i in 1..60) { $j=(Invoke-RestMethod "$b/pc/durum").jobs[0]; if ($j.state -in 'tamam','hata') { break }; Start-Sleep 1 }
+              "$ad : $($j.state) $($j.error)"
+              if ($j.state -ne 'tamam') { throw 'is basarisiz' }
+              foreach ($i in 1..30) { if ((Test-Path $out) -and (Get-Item $out).Length -gt 1000) { break }; Start-Sleep 1 }
+              "boyut: $((Get-Item $out).Length)"
+              if ((Get-Item $out).Length -le 1000) { throw 'cikti bos' }
+              Start-Sleep 2; Copy-Item $out "$ad.pdf"; Remove-Item $out
+            }
+            Invoke-RestMethod "$b/pc/test" -Method Post -Headers $h -Body '{}'
+            Bekle 'test'
+            $r=Invoke-RestMethod "$b/api/yazdir" -Method Post -Headers @{'X-Kod'=$d.key} -Form @{kopya='2';renk='sb';dosya=Get-Item web\icon.png}
+            Bekle 'foto'
+            Invoke-RestMethod "$b/pc/otomatik" -Method Post -Headers $h -Body '{"value":"1"}'
+            Get-ItemPropertyValue HKCU:\Software\Microsoft\Windows\CurrentVersion\Run TelefondanYazdir
+            if (-not (Test-Path "$env:APPDATA\TelefondanYazdir\TelefondanYazdir.exe")) { throw 'kopya yok' }
+          } finally { Get-Content "$env:APPDATA\TelefondanYazdir\kayit.log" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: ciktilar, path: '*.pdf', if-no-files-found: ignore }
