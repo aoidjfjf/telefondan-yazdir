@@ -9,6 +9,7 @@ a[0].save('b.pdf', save_all=True, append_images=a[1:], resolution=150)
 cfg = json.load(open(os.environ['XDG_CONFIG_HOME'] + '/TelefondanYazdir/ayarlar.json'))
 with sync_playwright() as pw:
     b = pw.webkit.launch(); c = b.new_context(**pw.devices['iPhone 13']); p = c.new_page(); err = []
+    p.on('requestfailed', lambda r: err.append(r.method + ' ' + r.url[:60] + ' ' + str(r.failure)))
     p.on('pageerror', lambda e: err.append(str(e))); p.on('console', lambda m: m.type == 'error' and err.append(m.text))
     def shot(n):
         p.screenshot(path=n + '.png'); i = Image.open(n + '.png').convert('RGB'); i.thumbnail((390, 850)); i.save(n + '.jpg', quality=70)
@@ -25,7 +26,7 @@ with sync_playwright() as pw:
         for _ in range(240):
             p.wait_for_timeout(500); m = p.inner_text('#msg')
             if '✓' in m or 'bad' in (p.get_attribute('#msg', 'class') or ''): break
-        print('SONUC', ad, m, flush=True); assert m.startswith('Yazıcıya gönderildi'), m
+        print('SONUC', ad, m, 'HATALAR', err, flush=True); assert m.startswith('Yazıcıya gönderildi'), m
     bas('ip2', ['foto.jpg'], False)
     p.reload(); p.wait_for_selector('#pick:visible')
     bas('ip3', ['b.pdf', 'foto.jpg'], True)
