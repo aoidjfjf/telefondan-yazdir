@@ -2,7 +2,9 @@
 
 WiFi'si olmayan USB yazıcıya, aynı ağdaki telefondan çıktı gönderir. Windows 10/11 (64 bit).
 
-1. `TelefondanYazdir.exe` dosyasını yazıcının bağlı olduğu bilgisayarda aç.
+**[Programı indir](https://github.com/aoidjfjf/telefondan-yazdir/raw/main/indir/TelefondanYazdir.exe)**
+
+1. İndirdiğin `TelefondanYazdir.exe` dosyasını yazıcının bağlı olduğu bilgisayarda aç.
 2. Açılan panelden yazıcıyı seç, "Test sayfası bas" ile dene.
 3. Telefonun kamerasıyla kare kodu okut, dosyayı seç, Yazdır'a bas.
 

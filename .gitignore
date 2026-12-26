@@ -1,3 +1,4 @@
 *.exe
 !sumatra.exe
+!indir/*.exe
 *.zip

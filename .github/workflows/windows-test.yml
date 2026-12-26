@@ -21,6 +21,7 @@ jobs:
           $out='C:\cikti.pdf'
           Add-PrinterPort -Name $out
           Add-Printer -Name 'Test Yazici' -DriverName 'Microsoft Print To PDF' -PortName $out
+          Copy-Item indir\TelefondanYazdir.exe . -Force   # yayindaki dosyanin aynisi denenir
           Start-Process .\TelefondanYazdir.exe -ArgumentList '--arka'
           Start-Sleep 5
           $b='http://localhost:8631'; $h=@{'X-Panel'='1'}
@@ -45,6 +46,16 @@ jobs:
             Get-ItemPropertyValue HKCU:\Software\Microsoft\Windows\CurrentVersion\Run TelefondanYazdir
             if (-not (Test-Path "$env:APPDATA\TelefondanYazdir\TelefondanYazdir.exe")) { throw 'kopya yok' }
           } finally { Get-Content "$env:APPDATA\TelefondanYazdir\kayit.log" }
+      - name: Ciktiyi goster
+        shell: bash
+        run: |
+          pip install -q pypdfium2 pillow
+          python -c "
+          import pypdfium2 as p,base64,io
+          for f in ('test','foto'):
+              d=p.PdfDocument(f+'.pdf'); print('SAYFA',f,len(d),d[0].get_size())
+              b=io.BytesIO(); d[0].render(scale=0.5).to_pil().save(b,'JPEG',quality=60); print('IMG',f,base64.b64encode(b.getvalue()).decode())
+          "
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: ciktilar, path: '*.pdf', if-no-files-found: ignore }
