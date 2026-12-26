@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dene.paylas" android:versionCode="1">
+    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="34"/>
+    <queries><package android:name="io.github.aoidjfjf.yazdir"/></queries>
+    <application android:label="Paylasan">
+        <activity android:name=".Paylas" android:exported="true"/>
+        <provider android:name=".Depo" android:authorities="dene.paylas" android:exported="false" android:grantUriPermissions="true"/>
+    </application>
+</manifest>

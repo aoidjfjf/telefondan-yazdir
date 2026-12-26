@@ -14,6 +14,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.provider.OpenableColumns;
 import android.util.Base64;
+import android.util.Log;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
@@ -173,6 +174,7 @@ public final class MainActivity extends Activity {
             String tur = yol.endsWith(".html") ? "text/html" : yol.endsWith("js") ? "text/javascript" : yol.endsWith(".png") ? "image/png" : "application/octet-stream";
             return new WebResourceResponse(tur, "utf-8", getAssets().open("www" + yol));
         } catch (IOException | RuntimeException e) {
+            Log.w("Yazdir", "açılamadı: " + yol, e);
             return bos(404);
         }
     }

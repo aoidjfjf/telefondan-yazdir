@@ -1,7 +1,7 @@
 # Emülatördeki uygulamayı WebView hata ayıklama kapısından sürer.
 import asyncio, base64, json, os, subprocess, sys, time, urllib.request
 import websockets
-from PIL import Image, ImageDraw
+from PIL import Image
 PKG = 'io.github.aoidjfjf.yazdir'
 def adb(*a, **k): return subprocess.run(['adb', *a], capture_output=True, text=not k.get('ham'), check=k.get('check', True)).stdout
 def shot(n):
@@ -10,7 +10,6 @@ def shot(n):
     print('IMG', n, base64.b64encode(open(n + '.jpg', 'rb').read()).decode(), flush=True)
 cfg = json.load(open(os.environ['XDG_CONFIG_HOME'] + '/TelefondanYazdir/ayarlar.json'))
 async def main():
-    adb('root'); adb('wait-for-device'); time.sleep(3)  # okuma izni verebilmek için
     adb('install', '-r', sys.argv[1]); adb('shell', 'am', 'start', '-W', '-n', PKG + '/.MainActivity')
     for _ in range(30):
         pid = adb('shell', 'pidof', PKG, check=False).strip()
@@ -48,14 +47,9 @@ async def main():
             assert s[-1].startswith('Yazıcıya gönderildi'), s
         await bas('wifi', '10.0.2.2'); shot('bitti')
         await bas('internet', '10.0.2.99')
-        # Paylaş menüsünden PDF
-        im = Image.new('RGB', (1240, 1754), '#dfd'); ImageDraw.Draw(im).text((200, 300), 'PAYLASILAN PDF', fill='black', font_size=90); im.save('p.pdf', resolution=150)
-        adb('push', 'p.pdf', '/sdcard/Download/p.pdf'); adb('shell', 'content', 'call', '--method', 'scan_volume', '--uri', 'content://media', '--arg', 'external_primary', check=False); time.sleep(3)
-        q = adb('shell', 'content', 'query', '--uri', 'content://media/external/file', '--projection', '_id:_display_name', check=False)
-        i = [l.split('_id=')[1].split(',')[0] for l in q.splitlines() if '_display_name=p.pdf' in l]
-        print('medya', i)
-        print(adb('shell', 'am', 'start', '-a', 'android.intent.action.SEND', '-d', f'content://media/external/file/{i[0]}', '-t', 'application/pdf', '--eu', 'android.intent.extra.STREAM', f'content://media/external/file/{i[0]}', '--grant-read-uri-permission', '-n', PKG + '/.MainActivity', check=False))
+        # Başka uygulamadan Paylaş ile gelen PDF
+        adb('install', '-r', sys.argv[2]); adb('shell', 'am', 'start', '-n', 'dene.paylas/.Paylas')
         time.sleep(8); print('PAYLAS', await js("[pages.length,pages[0]?.ad,$('msg').textContent]")); shot('paylas')
-        assert await js('pages.length') == 1
-        print('OLAYLAR', adb('shell', 'logcat', '-d', '-s', 'UriGrantsManager:*', 'ActivityManager:W', 'System.err:*', check=False)[-1500:])
+        assert await js('pages.length') == 2
+        await js("$('go').onclick()"); print('PAYLAS BASILDI', await js("$('msg').textContent"))
 asyncio.run(main())

@@ -78,11 +78,12 @@ jobs:
         with: { go-version: '1.26', cache: false }
       - name: Derle
         run: |
+          pip install -q websockets pillow
           android/derle.sh /tmp/imzasiz.apk
+          test/paylas/derle.sh /tmp/paylas.apk
           android/derle.sh /tmp/dene.apk --debug-mode
           keytool -genkeypair -keystore /tmp/k -storepass denedene -alias a -keyalg RSA -validity 99 -dname CN=dene
-          $(ls -d $ANDROID_HOME/build-tools/3* | tail -1)/apksigner sign --ks /tmp/k --ks-pass pass:denedene /tmp/dene.apk
-          pip install -q websockets pillow
+          $(ls -d $ANDROID_HOME/build-tools/3* | tail -1)/apksigner sign --ks /tmp/k --ks-pass pass:denedene /tmp/dene.apk /tmp/paylas.apk
           CGO_ENABLED=0 go build -o /tmp/pcprog . && mkdir -p /tmp/cikti
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
@@ -93,7 +94,7 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          script: (/tmp/pcprog --arka > /dev/null 2>&1 &) ; sleep 4 ; python3 test/telefon.py /tmp/dene.apk
+          script: (/tmp/pcprog --arka > /dev/null 2>&1 &) ; sleep 4 ; python3 test/telefon.py /tmp/dene.apk /tmp/paylas.apk
       - name: Sonuc
         if: always()
         run: |
