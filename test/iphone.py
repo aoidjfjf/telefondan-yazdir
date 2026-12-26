@@ -19,10 +19,13 @@ with sync_playwright() as pw:
     open('qr.png', 'wb').write(urlopen('http://localhost:8631/pc/qr.png').read())
     p.set_input_files('#qrFile', 'qr.png'); p.wait_for_selector('#pick:visible', timeout=20000); print('KOD OKUNDU')
     def bas(ad, fs, sb):
-        p.set_input_files('#file', fs); p.wait_for_function('!busy&&pages.length>0'); 
+        p.set_input_files('#file', fs); p.wait_for_selector('#edit:visible'); p.wait_for_selector('#go:enabled')
         if sb: p.click('[data-v=sb]')
-        p.wait_for_timeout(2500); shot(ad); p.click('#go'); p.wait_for_function('!busy', timeout=120000)
-        m = p.inner_text('#msg'); print('SONUC', ad, m, flush=True); assert m.startswith('Yazıcıya gönderildi'), m
+        p.wait_for_timeout(2500); shot(ad); p.click('#go'); m = ''
+        for _ in range(240):
+            p.wait_for_timeout(500); m = p.inner_text('#msg')
+            if '✓' in m or 'bad' in (p.get_attribute('#msg', 'class') or ''): break
+        print('SONUC', ad, m, flush=True); assert m.startswith('Yazıcıya gönderildi'), m
     bas('ip2', ['foto.jpg'], False)
     p.reload(); p.wait_for_selector('#pick:visible')
     bas('ip3', ['b.pdf', 'foto.jpg'], True)
