@@ -31,6 +31,9 @@ async def main():
                     if 'exceptionDetails' in r['result']: raise Exception(r['result']['exceptionDetails'])
                     return r['result']['result'].get('value')
         print('sürüm', await js('navigator.userAgent')); time.sleep(3); shot('esles')
+        adb('shell', 'pm', 'grant', PKG, 'android.permission.CAMERA')
+        await js("$('scan').click()"); time.sleep(6)
+        print('KAMERA', await js("[$('cam').hidden,$('video').videoWidth,typeof jsQR,$('pairMsg').textContent]")); shot('kamera'); await js("$('camNo').click()")
         await js("window.SAY=[];{const s=say;say=(t,b)=>{SAY.push(t);s(t,b)}}")
         ekle = """(async()=>{const c=document.createElement('canvas');c.width=2400;c.height=3000;const x=c.getContext('2d');
           for(let i=0;i<9000;i++){x.fillStyle=`hsl(${Math.random()*360} 80% 60%)`;x.fillRect(Math.random()*2400,Math.random()*3000,90,90)}
@@ -38,7 +41,7 @@ async def main():
         async def bas(ad, ip):
             assert await js(f"gotQR('http://{ip}:8631/#{cfg['key']}.{cfg['secret']}')")
             await js('SAY.length=0'); await js(ekle)
-            if ad == 'wifi': time.sleep(1); shot('duzen')
+            if ad == 'wifi': time.sleep(4); shot('duzen')
             await js("$('go').onclick()")
             s = await js('SAY'); print('SONUC', ad, [x for x in s if '%' not in x], 'yol:', {x.split('…')[0] for x in s if '%' in x}, flush=True)
             assert s[-1].startswith('Yazıcıya gönderildi'), s
@@ -50,6 +53,8 @@ async def main():
         q = adb('shell', 'content', 'query', '--uri', 'content://media/external/file', '--projection', '_id:_display_name', check=False)
         i = [l.split('_id=')[1].split(',')[0] for l in q.splitlines() if '_display_name=p.pdf' in l]
         print('medya', i)
+        adb('root'); adb('wait-for-device'); time.sleep(3)  # paylaşan uygulama yerine geçip okuma izni verebilmek için
         print(adb('shell', 'am', 'start', '-a', 'android.intent.action.SEND', '-t', 'application/pdf', '--eu', 'android.intent.extra.STREAM', f'content://media/external/file/{i[0]}', '--grant-read-uri-permission', '-n', PKG + '/.MainActivity', check=False))
-        time.sleep(6); print('PAYLAS', await js("[pages.length,pages[0]?.ad,$('msg').textContent]")); shot('paylas')
+        time.sleep(8); print('PAYLAS', await js("[pages.length,pages[0]?.ad,$('msg').textContent]")); shot('paylas')
+        print('OLAYLAR', adb('shell', 'logcat', '-d', '-s', 'UriGrantsManager:*', 'ActivityManager:W', 'System.err:*', check=False)[-1500:])
 asyncio.run(main())
