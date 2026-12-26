@@ -450,57 +450,43 @@ async function follow(id){
     say(j.state==='sirada'?'Sırada bekliyor…':'Yazıcıya aktarılıyor…');
   }
 }
-// PC programındaki relay.go ve uygulamadaki Gonderici.java ile aynı biçim.
-const NTFY='https://ntfy.sh',PART=1900000,utf=t=>new TextEncoder().encode(t),wait=ms=>new Promise(r=>setTimeout(r,ms));
+// PC programındaki piping.go ile konuşur: ppng.io dosyayı saklamaz, PC o an bekliyorsa ona aktarır.
+const PIPE='https://ppng.io',utf=t=>new TextEncoder().encode(t),wait=ms=>new Promise(r=>setTimeout(r,ms));
 const derive=async w=>new Uint8Array(await crypto.subtle.digest('SHA-256',utf(`telefondan-yazdir|${w}|${sir()}`)));
 const topic=async w=>'yz'+[...(await derive(w)).slice(0,20)].map(b=>b.toString(16).padStart(2,'0')).join('');
 async function viaNet({id,blob}){
   const k=await crypto.subtle.importKey('raw',await derive('sifre'),'AES-GCM',false,['encrypt','decrypt']);
   const iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:utf('istek')},k,await blob.arrayBuffer());
   const box=new Blob([iv,ct]);
-  if(box.size>18e6)throw new Error('Dosya internetten göndermek için çok büyük (en fazla 18 MB). Daha az sayfa seç.');
-  const seen={},stop=new AbortController(),rt=await topic('cevap');
+  if(box.size>60e6)throw new Error('Dosya çok büyük (en fazla 60 MB). Daha az sayfa seç.');
+  const stop=new AbortController(),back=await topic('sayfa-cevap');let last=Date.now(),got=null,end=null;
+  // Durumlar sırayla -1, -2 adreslerinden gelir; bağlantı koparsa aynı adres yeniden beklenir.
   (async()=>{
-    while(!stop.signal.aborted){
-      try{
-        const r=await fetch(`${NTFY}/${rt}/json?since=10m`,{signal:stop.signal,cache:'no-store'}),rd=r.body.getReader(),td=new TextDecoder();let buf='';
-        for(;;){
-          const{done,value}=await rd.read();if(done)break;
-          buf+=td.decode(value,{stream:true});const l=buf.split('\n');buf=l.pop();
-          for(const s of l)try{
-            const m=JSON.parse(s);if(m.event!=='message')continue;
-            const b=Uint8Array.from(atob(m.message),c=>c.charCodeAt(0));
-            const p=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12),additionalData:utf('cevap')},k,b.slice(12))));
-            if(p.id===id)seen[p.durum]=p;
-          }catch{}
-        }
-      }catch{}
-      if(!stop.signal.aborted)await wait(3000);
-    }
+    for(let n=1;n<3&&!stop.signal.aborted;)try{
+      const r=await fetch(`${PIPE}/${back}-${id}-${n}`,{signal:stop.signal,cache:'no-store'});if(!r.ok)throw 0;
+      const b=new Uint8Array(await r.arrayBuffer());
+      const p=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12),additionalData:utf('cevap')},k,b.slice(12))));
+      if(p.id!==id)continue;
+      n++;got=p;if(p.durum!=='alindi'){end=p;return}
+    }catch{if(!stop.signal.aborted)await wait(1500)}
   })();
+  const to=await topic('sayfa');let x,fail=0,next=0;
+  const put=()=>{x=new XMLHttpRequest();x.open('PUT',`${PIPE}/${to}`);
+    x.upload.onprogress=e=>{last=Date.now();if(!got)say('İnternetten gönderiliyor… %'+Math.min(100,Math.round(e.loaded/box.size*100)))};
+    // Hat o an doluysa ya da koptuysa kısa süre sonra yeniden dener; aynı iş iki kez basılmaz.
+    x.onloadend=()=>{if(x.status!==200&&!got){fail++;next=Date.now()+2500}};x.send(box)};
   try{
-    const n=Math.ceil(box.size/PART),to=await topic('istek');
-    for(let i=0;i<n;i++)for(let t=0;;t++){
-      const code=await new Promise(ok=>{
-        const x=new XMLHttpRequest();x.open('PUT',`${NTFY}/${to}?filename=${id}-${i}-${n}.bin&firebase=no`);x.timeout=120000;
-        x.upload.onprogress=e=>say('İnternetten gönderiliyor… %'+Math.min(100,Math.round((i*PART+e.loaded)/box.size*100)));
-        x.onload=()=>ok(x.status);x.onerror=x.ontimeout=()=>ok(0);x.send(box.slice(i*PART,(i+1)*PART));
-      });
-      if(code===200)break;
-      if(code===413||code===429&&t>1)throw new Error('Aradaki sunucunun ücretsiz sınırı doldu. Biraz sonra tekrar dene.');
-      if(t>1)throw new Error(code?`Aradaki sunucu cevap vermiyor (${code}). Biraz sonra dene.`:'Gönderilemedi. İnternet bağlantını kontrol et.');
-      await wait(code===429?6000:2000);
+    put();
+    for(;;){
+      await wait(300);
+      if(end){if(end.durum==='tamam')return'Yazıcıya gönderildi ✓';throw new Error(end.hata||'Yazdırılamadı.')}
+      if(got)say('Yazıcıya aktarılıyor…');
+      else if(next&&Date.now()>next){if(fail>3)throw new Error('Gönderilemedi. İnternet bağlantını kontrol et, biraz sonra tekrar dene.');next=0;put()}
+      const idle=Date.now()-last;
+      if(!got&&idle>45000)throw new Error('Bilgisayar cevap vermiyor. Açık, internete bağlı ve programın yeni sürümü çalışıyor mu bak.');
+      if(got&&idle>420000)throw new Error('Dosya gitti ama sonucu öğrenemedim. Yazıcıya bak.');
     }
-    say('Bilgisayarın alması bekleniyor…');
-    for(let s=0;;s+=.5){
-      if(seen.hata)throw new Error(seen.hata.hata||'Yazdırılamadı.');
-      if(seen.tamam)return'Yazıcıya gönderildi ✓';
-      if(seen.alindi)say('Yazıcıya aktarılıyor…');
-      if(!seen.alindi&&s>40)return'Gönderildi ama bilgisayar cevap vermiyor. 3 saat içinde açılırsa basılır, tekrar gönderme.';
-      if(s>400)throw new Error('Dosya gitti ama sonucu öğrenemedim. Yazıcıya bak.');
-      await wait(500);
-    }
-  }finally{stop.abort()}
+  }finally{stop.abort();if(!got)x.abort()}
 }
 // Uygulamada dosyayı telefon tarafındaki kod şifreleyip yollar.
 async function viaApp({id,blob}){

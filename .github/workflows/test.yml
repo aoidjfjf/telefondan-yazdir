@@ -114,9 +114,6 @@ jobs:
           pip install -q playwright pillow && python3 -m playwright install --with-deps webkit > /dev/null
           web/sayfa.sh && git diff --stat --exit-code docs
           CGO_ENABLED=0 go build -o /tmp/pcprog . && mkdir -p /tmp/cikti
-          (/tmp/pcprog --arka > /dev/null 2>&1 &) ; (python3 -m http.server -d docs 8000 > /dev/null 2>&1 &) ; sleep 4
-          T=yztest$RANDOM$RANDOM
-          for m in PUT POST; do echo "CORS $m"; curl -s -i -X OPTIONS -H 'Origin: https://aoidjfjf.github.io' -H "Access-Control-Request-Method: $m" "https://ntfy.sh/$T?filename=a.bin" | head -12; done
-          curl -s -i -X PUT -H 'Origin: https://aoidjfjf.github.io' --data-binary @docs/icon.png "https://ntfy.sh/$T?filename=a.bin&firebase=no"
-          python3 test/iphone.py http://localhost:8000/
+          (/tmp/pcprog --arka > /dev/null 2>&1 &) ; (python3 -m http.server -d docs 8000 > /dev/null 2>&1 &) ; sleep 90   # PC'nin bekleyen bağlantısı boşta da ayakta kalmalı
+          python3 test/iphone.py http://localhost:8000/ || { cat /tmp/pc/TelefondanYazdir/kayit.log; exit 1; }
           ls -la /tmp/cikti; cat /tmp/pc/TelefondanYazdir/kayit.log

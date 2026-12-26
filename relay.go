@@ -141,6 +141,7 @@ func (a *App) startRelay() {
 	a.relayStop = cancel
 	r := &relay{app: a, ctx: ctx, secret: a.cfg.Secret, since: "3h", parts: map[string][][]byte{}}
 	go r.run()
+	go r.runPipe()
 }
 
 type relay struct {
