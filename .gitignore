@@ -2,3 +2,6 @@
 !sumatra.exe
 !indir/*.exe
 *.zip
+
+*.jks
+*.idsig
