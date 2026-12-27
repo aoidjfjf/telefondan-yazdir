@@ -98,7 +98,8 @@ async def magaza(js):
         adb('shell', 'am broadcast -a com.android.systemui.demo -e command ' + k)
     async def cek(n):
         time.sleep(3); open('m.png', 'wb').write(adb('exec-out', 'screencap', '-p', ham=True)); Image.open('m.png').convert('RGB').save('m.jpg', quality=88)
-        print('IMG', 'mag_' + n, base64.b64encode(open('m.jpg', 'rb').read()).decode(), flush=True)
+        b = base64.b64encode(open('m.jpg', 'rb').read()).decode()
+        for i in range(0, len(b), 6000): print('PAR', 'mag_' + n, b[i:i + 6000], flush=True)
     async def koy(f, ad):
         b = base64.b64encode(open(f, 'rb').read()).decode()
         await js("window.confirm=()=>true;pages=[];sel=null;cur=0;draw();say('')"); await js(f"addFiles([new File([Uint8Array.from(atob('{b}'),c=>c.charCodeAt(0))],{json.dumps(ad)},{{type:'{'image/jpeg' if f.endswith('jpg') else ''}'}})])"); time.sleep(3)
