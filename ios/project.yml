@@ -5,7 +5,7 @@ settings:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "1.0.0"
     CURRENT_PROJECT_VERSION: "1"
-    TARGETED_DEVICE_FAMILY: "1,2"
+    TARGETED_DEVICE_FAMILY: "1"
     CODE_SIGN_STYLE: Automatic
     DEVELOPMENT_TEAM: "$(TAKIM)"
 targets:
@@ -30,7 +30,6 @@ targets:
         CFBundleLocalizations: [tr]
         UILaunchScreen: { UIColorName: Zemin }
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-        "UISupportedInterfaceOrientations~ipad": [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: false, UISceneConfigurations: {} }
         NSCameraUsageDescription: "Belge taramak, fotoğraf çekmek ve bilgisayardaki kare kodu okutmak için kullanılır."
         NSLocalNetworkUsageDescription: "Dosyanı aynı WiFi'daki yazıcıya ya da kendi bilgisayarına yollamak için kullanılır."
