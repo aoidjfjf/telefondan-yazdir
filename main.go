@@ -27,7 +27,7 @@ import (
 
 const (
 	appName   = "Telefondan Yazdır"
-	version   = "0.3.0"
+	version   = "1.0.0"
 	basePort  = 8631
 	maxUpload = 200 << 20
 )
@@ -63,6 +63,7 @@ type Options struct {
 	Mono   bool
 	Pages  string
 	Duplex bool
+	Paper  paper
 	Exact  bool // sayfayı ölçeklemeden, verilen santimlerle bas
 }
 
@@ -298,6 +299,7 @@ type jobHeader struct {
 	Copies int    `json:"kopya"`
 	Mono   bool   `json:"sb"`
 	Duplex bool   `json:"cift"`
+	Paper  string `json:"kagit"`
 	Parts  []struct {
 		// ham: dosyanın kendisi
 		Name  string `json:"ad"`
@@ -381,7 +383,7 @@ func (j *Job) addParts(h jobHeader, data []byte) error {
 		data = data[n:]
 		return b, nil
 	}
-	base := Options{Copies: min(max(h.Copies, 1), 50), Mono: h.Mono, Duplex: h.Duplex}
+	base := Options{Copies: min(max(h.Copies, 1), 50), Mono: h.Mono, Duplex: h.Duplex, Paper: paperOf(h.Paper)}
 	write := func(ext string, b []byte, opt Options) error {
 		p := filepath.Join(j.dir, fmt.Sprintf("%d%s", len(j.parts), ext))
 		j.parts = append(j.parts, part{p, opt})
@@ -393,7 +395,7 @@ func (j *Job) addParts(h jobHeader, data []byte) error {
 		if len(pages) == 0 {
 			return nil
 		}
-		b, err := buildPDF(pages)
+		b, err := buildPDF(pages, base.Paper)
 		if err != nil {
 			return err
 		}
@@ -629,7 +631,7 @@ func (a *App) routes() http.Handler {
 			return err
 		}
 		f := filepath.Join(j.dir, "0.pdf")
-		j.parts = []part{{f, Options{Copies: 1}}}
+		j.parts = []part{{f, Options{Copies: 1, Paper: paperOf("")}}}
 		if err := os.WriteFile(f, testPDF(), 0o600); err != nil {
 			return err
 		}

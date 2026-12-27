@@ -70,9 +70,9 @@ jobs:
         with: { name: ciktilar, path: '*.pdf', if-no-files-found: ignore }
   android:
     runs-on: ubuntu-latest
-    strategy: { fail-fast: false, matrix: { api: [33, 34] } }
+    strategy: { fail-fast: false, matrix: { api: [33, 36] } }
     timeout-minutes: 40
-    env: { XDG_CONFIG_HOME: /tmp/pc, YZ_TEST_CIKTI: /tmp/cikti }
+    env: { XDG_CONFIG_HOME: /tmp/pc, YZ_TEST_CIKTI: /tmp/cikti, MAGAZA: "${{ matrix.api == 36 && '1' || '' }}" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -81,7 +81,10 @@ jobs:
         run: |
           sudo apt-get install -y -qq cups-ipp-utils avahi-daemon libcupsimage2-dev > /dev/null 2>&1; sudo systemctl start avahi-daemon
           gcc -w -o /tmp/rd test/raster.c -lcupsimage -lcups; mkdir -p /tmp/ip/{pdf,pwg,jpg}
-          pip install -q websockets pillow pypdfium2
+          pip install -q websockets pillow pypdfium2 python-docx openpyxl
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager 'platforms;android-36' 'build-tools;36.0.0' > /dev/null
+          curl -sLo /tmp/bt.jar https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar; export BUNDLETOOL=/tmp/bt.jar
+          android/derle.sh /tmp/imzasiz.aab && java -jar /tmp/bt.jar build-apks --bundle=/tmp/imzasiz.aab --output=/tmp/t.apks --mode=universal && java -jar /tmp/bt.jar validate --bundle=/tmp/imzasiz.aab | head -30
           android/derle.sh /tmp/imzasiz.apk
           test/paylas/derle.sh /tmp/paylas.apk
           android/derle.sh /tmp/dene.apk --debug-mode
@@ -104,8 +107,8 @@ jobs:
           cat /tmp/pc/TelefondanYazdir/kayit.log || true
           ls -la /tmp/cikti
           ls -la /tmp/ip/*; python3 test/sonuc.py || true
-          sha256sum /tmp/imzasiz.apk
-          [ ${{ matrix.api }} = 33 ] || base64 -w 6000 /tmp/imzasiz.apk | sed 's/^/APK /'
+          sha256sum /tmp/imzasiz.apk /tmp/imzasiz.aab
+          [ ${{ matrix.api }} = 33 ] || { base64 -w 6000 /tmp/imzasiz.apk | sed 's/^/APK /'; base64 -w 6000 /tmp/imzasiz.aab | sed 's/^/AAB /'; }
   iphone:
     runs-on: ubuntu-latest
     timeout-minutes: 15

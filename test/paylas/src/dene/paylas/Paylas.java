@@ -9,7 +9,7 @@ import android.os.Bundle;
 public final class Paylas extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        startActivity(new Intent(Intent.ACTION_SEND).setType("application/pdf").setPackage("io.github.aoidjfjf.yazdir")
+        startActivity(new Intent(Intent.ACTION_SEND).setType("application/pdf").setPackage("com.telefondanyazdir.app")
             .putExtra(Intent.EXTRA_STREAM, Uri.parse("content://dene.paylas/1")).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
         finish();
     }

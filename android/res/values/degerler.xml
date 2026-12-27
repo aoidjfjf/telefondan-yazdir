@@ -1,9 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="yesil">#0f5c4d</color>
+    <color name="zemin">#f4f6f5</color>
+    <bool name="acik">true</bool>
     <style name="Tema" parent="@android:style/Theme.DeviceDefault.DayNight">
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowActionBar">false</item>
-        <item name="android:statusBarColor">@color/yesil</item>
+        <item name="android:windowBackground">@color/zemin</item>
+        <item name="android:colorAccent">#12846d</item>
+        <item name="android:statusBarColor">@color/zemin</item>
+        <item name="android:navigationBarColor">@color/zemin</item>
+        <item name="android:windowLightStatusBar">@bool/acik</item>
+        <item name="android:windowLightNavigationBar">@bool/acik</item>
     </style>
 </resources>

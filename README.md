@@ -1,6 +1,6 @@
 # Telefondan Yazdır
 
-WiFi'si olmayan USB yazıcıya, aynı ağdaki telefondan çıktı gönderir. Windows 10/11 (64 bit).
+Telefondan WiFi'lı ya da WiFi'sız yazıcıya fotoğraf, PDF, Word, Excel, web sayfası ve metin basar. Android ve iPhone uygulaması ile, WiFi'sız yazıcı için Windows programından oluşur.
 
 - **[Bilgisayar programını indir](https://github.com/aoidjfjf/telefondan-yazdir/raw/main/indir/TelefondanYazdir.exe)** (Windows 10/11, 64 bit)
 - **[Telefon uygulamasını indir](https://github.com/aoidjfjf/telefondan-yazdir/raw/main/indir/Yazdir.apk)** (Android 10 ve üstü)
@@ -14,7 +14,7 @@ WiFi'si olmayan USB yazıcıya, aynı ağdaki telefondan çıktı gönderir. Win
 2. Telefonda yazıcı kutusuna dokun, "bilgisayarla eşleştir" de, bilgisayardaki kare kodu okut. Bir kez yeter.
 3. Dosyayı seç ya da başka uygulamadan Paylaş ile gönder, sayfada boyutunu ayarla, Yazdır'a bas.
 
-Fotoğraf ve PDF doğrudan basılır. Word dosyası için bilgisayarda Word ya da LibreOffice gerekir.
+Fotoğraf, PDF, Excel, metin ve web sayfası telefonda hazırlanır. Bilgisayar yolunda Word dosyası için bilgisayarda Word ya da LibreOffice gerekir; WiFi yazıcıda gerekmez.
 
 ## Dosyalar nereden geçiyor
 
@@ -25,10 +25,14 @@ Uygulamasız, tarayıcıdan ev ağında yazdırma şifresiz HTTP kullanır.
 
     CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -H windowsgui" -o TelefondanYazdir.exe .
 
-Android uygulaması: `ANDROID_HOME` ayarlıyken `android/derle.sh Yazdir.apk` (imzasız üretir).
+Android uygulaması: `ANDROID_HOME` ayarlıyken `android/derle.sh Yazdir.apk`; Play Store paketi için `BUNDLETOOL=bundletool.jar android/derle.sh Yazdir.aab` (ikisi de imzasız üretir).
+
+iPhone uygulaması (Mac, Xcode 26 ve xcodegen ile): `ios/hazirla.sh`, sonra `ios/Yazdir.xcodeproj` dosyasını aç. App Store'a yükleme: `.github/workflows/ios-yayin.yml`.
+
+Mağaza metinleri ve görselleri: `magaza/`. [Gizlilik politikası](https://aoidjfjf.github.io/telefondan-yazdir/gizlilik.html)
 
 ## Kullanılan yazılımlar
 
 - SumatraPDF 3.4.6 (GPLv3), değiştirilmeden gömülüdür: https://github.com/sumatrapdfreader/sumatrapdf
 - fyne.io/systray (Apache 2.0), skip2/go-qrcode (MIT), golang.org/x/sys (BSD); lisansları `third_party` içinde.
-- PDF.js 4.10 (Apache 2.0) ve jsQR 1.4 (Apache 2.0): `web/lib`
+- PDF.js 4.10 (Apache 2.0), jsQR 1.4 (Apache 2.0), docx-preview 0.4.1 (Apache 2.0), JSZip 3.10 (MIT), SheetJS 0.18.5 (Apache 2.0): `web/lib`

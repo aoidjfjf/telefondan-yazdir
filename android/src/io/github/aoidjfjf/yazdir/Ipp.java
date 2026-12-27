@@ -31,7 +31,10 @@ final class Ipp {
         byte[] pdf;                                  // düzenlenmemiş belge; yazıcı PDF biliyorsa aynen gider
         List<byte[]> sayfalar = new ArrayList<>();   // her biri tam A4 JPEG
         int kopya = 1;
-        boolean sb, cift;
+        boolean sb, cift, kenarsiz;
+        double en = 210, boy = 297;                  // milimetre
+        String medya = "", tur = "";                 // yazıcı dilindeki kâğıt adı ve türü; boşsa yazıcı karar verir
+        int kalite;                                  // 3 taslak, 4 normal, 5 yüksek; 0 ise yazıcı karar verir
     }
 
     private final String adres;                      // ipp://192.168.1.20:631/ipp/print
@@ -61,6 +64,12 @@ final class Ipp {
             o.writeByte(tur); o.writeShort(a.length); o.write(a); o.writeShort(v.length); o.write(v);
             return this;
         }
+        /** İç içe alan: ad, sonra tür ve değer. */
+        Istek uye(String ad, int tur, String v) throws IOException { yaz(0x4A, "", ad); return yaz(tur, "", v); }
+        Istek uye(String ad, int v) throws IOException { yaz(0x4A, "", ad); return sayi(0x21, "", v); }
+        Istek ac(String ad) throws IOException { return yaz(0x34, ad, ""); }
+        Istek uyeAc(String ad) throws IOException { yaz(0x4A, "", ad); return yaz(0x34, "", ""); }
+        Istek kapat() throws IOException { return yaz(0x37, "", ""); }
         byte[] bitir() throws IOException { o.writeByte(3); return b.toByteArray(); }
     }
 
@@ -134,11 +143,19 @@ final class Ipp {
         Istek i = new Istek(0x000B, adres);
         String[] ne = {"printer-name", "printer-make-and-model", "printer-info", "printer-state", "printer-state-reasons", "printer-is-accepting-jobs",
             "document-format-supported", "color-supported", "sides-supported", "copies-supported", "print-scaling-supported", "print-color-mode-supported",
-            "media-supported", "pwg-raster-document-resolution-supported", "pwg-raster-document-type-supported", "pwg-raster-document-sheet-back"};
+            "media-supported", "pwg-raster-document-resolution-supported", "pwg-raster-document-type-supported", "pwg-raster-document-sheet-back",
+            "print-quality-supported", "media-type-supported", "media-col-supported", "media-top-margin-supported", "media-bottom-margin-supported", "media-left-margin-supported", "media-right-margin-supported"};
         for (int k = 0; k < ne.length; k++) i.yaz(0x44, k == 0 ? "requested-attributes" : "", ne[k]);
         Cevap c = gonder(i.bitir(), null);
         if (c.kod >= 0x0400) throw new Hata("Yazıcı bilgisi alınamadı (" + Integer.toHexString(c.kod) + ").");
         return c;
+    }
+
+    static boolean colVar(Cevap y) { return y.hepsi("media-col-supported").contains("media-type") && y.hepsi("media-col-supported").contains("media-size"); }
+
+    static boolean kenarsiz(Cevap y) {
+        for (String k : new String[] {"top", "bottom", "left", "right"}) if (!y.hepsi("media-" + k + "-margin-supported").contains("0") || !y.hepsi("media-col-supported").contains("media-" + k + "-margin")) return false;
+        return true;
     }
 
     static String bicim(Cevap y) {
@@ -178,7 +195,7 @@ final class Ipp {
                 int n = is.sayfalar.size() * is.kopya, k = 0;
                 for (int t = 0; t < is.kopya; t++) for (byte[] s : is.sayfalar) {
                     dinle.olay("ilerleme", "Yazıcıya gönderiliyor… " + ++k + "/" + n);
-                    isler.add(tek(y, is, b, 1, false, "fit", o -> o.write(s)));
+                    isler.add(tek(y, is, b, 1, false, is.kenarsiz ? "fill" : "fit", o -> o.write(s)));
                 }
             } else if (b.equals("image/pwg-raster")) {
                 List<String> tur = y.hepsi("pwg-raster-document-type-supported");
@@ -190,9 +207,9 @@ final class Ipp {
                 }
                 int d = dpi == 0 ? 300 : dpi;
                 String arka = cift ? y.ilk("pwg-raster-document-sheet-back", "normal") : "normal";
-                isler.add(tek(y, is, b, 1, cift, "none", o -> raster(o, is.sayfalar, is.kopya, d, gri, cift, arka, acici)));
+                isler.add(tek(y, is, b, 1, cift, "none", o -> raster(o, is, d, gri, cift, arka, acici)));
             } else {
-                byte[] belge = hamPdf ? is.pdf : pdf(is.sayfalar);
+                byte[] belge = hamPdf ? is.pdf : pdf(is.sayfalar, is.en, is.boy);
                 int kac = enCok >= is.kopya ? 1 : is.kopya;
                 for (int t = 0; t < kac; t++) isler.add(tek(y, is, b, is.kopya / kac, cift, hamPdf ? "fit" : "none", o -> akit(o, belge)));
             }
@@ -223,7 +240,14 @@ final class Ipp {
         Istek i = new Istek(0x0002, adres);
         i.yaz(0x42, "job-name", is.ad.length() > 60 ? is.ad.substring(0, 60) : is.ad).yaz(0x49, "document-format", bicim).grup(2);
         if (kopya > 1) i.sayi(0x21, "copies", kopya);
-        if (y.hepsi("media-supported").contains("iso_a4_210x297mm")) i.yaz(0x44, "media", "iso_a4_210x297mm");
+        boolean tur = !is.tur.isEmpty() && colVar(y) && y.hepsi("media-type-supported").contains(is.tur), kenar = is.kenarsiz && kenarsiz(y);
+        if (tur || kenar) {
+            i.ac("media-col").uyeAc("media-size").uye("x-dimension", (int) Math.round(is.en * 100)).uye("y-dimension", (int) Math.round(is.boy * 100)).kapat();
+            if (tur) i.uye("media-type", 0x44, is.tur);
+            if (kenar) for (String k : new String[] {"top", "bottom", "left", "right"}) i.uye("media-" + k + "-margin", 0);
+            i.kapat();
+        } else if (!is.medya.isEmpty() && y.hepsi("media-supported").contains(is.medya)) i.yaz(0x44, "media", is.medya);
+        if (is.kalite > 0 && y.hepsi("print-quality-supported").contains(String.valueOf(is.kalite))) i.sayi(0x23, "print-quality", is.kalite);
         if (y.hepsi("sides-supported").contains("one-sided")) i.yaz(0x44, "sides", cift ? "two-sided-long-edge" : "one-sided");
         if (y.hepsi("print-scaling-supported").contains(olcek)) i.yaz(0x44, "print-scaling", olcek);
         String renk = is.sb ? "monochrome" : "color";
@@ -267,8 +291,9 @@ final class Ipp {
 
     /* ---------- belge biçimleri ---------- */
 
-    /** Tam sayfa JPEG'leri A4 PDF yapar. */
-    static byte[] pdf(List<byte[]> s) throws IOException {
+    /** Tam sayfa JPEG'leri verilen ölçüde (mm) PDF yapar. */
+    static byte[] pdf(List<byte[]> s, double en, double boy) throws IOException {
+        String ew = String.format(java.util.Locale.ROOT, "%.2f", en * 72 / 25.4), bh = String.format(java.util.Locale.ROOT, "%.2f", boy * 72 / 25.4);
         ByteArrayOutputStream b = new ByteArrayOutputStream();
         List<Integer> yer = new ArrayList<>();
         yaz(b, "%PDF-1.4\n");
@@ -279,8 +304,8 @@ final class Ipp {
         for (int i = 0; i < s.size(); i++) {
             int n = 3 + 3 * i;
             int[] o = olcu(s.get(i));
-            byte[] c = "q 595.28 0 0 841.89 0 0 cm /I Do Q".getBytes(StandardCharsets.US_ASCII);
-            nesne(b, yer, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /I " + (n + 2) + " 0 R >> >> /Contents " + (n + 1) + " 0 R >>", null);
+            byte[] c = ("q " + ew + " 0 0 " + bh + " 0 0 cm /I Do Q").getBytes(StandardCharsets.US_ASCII);
+            nesne(b, yer, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + ew + " " + bh + "] /Resources << /XObject << /I " + (n + 2) + " 0 R >> >> /Contents " + (n + 1) + " 0 R >>", null);
             nesne(b, yer, "<< /Length " + c.length + " >>", c);
             nesne(b, yer, "<< /Type /XObject /Subtype /Image /Width " + o[0] + " /Height " + o[1] + " /ColorSpace " + (o[2] == 1 ? "/DeviceGray" : "/DeviceRGB")
                 + " /BitsPerComponent 8 /Filter /DCTDecode /Length " + s.get(i).length + " >>", s.get(i));
@@ -317,8 +342,9 @@ final class Ipp {
     }
 
     /** PWG 5102.4 raster: bütün WiFi yazıcıların anladığı ortak biçim. */
-    private void raster(OutputStream o, List<byte[]> s, int kopya, int dpi, boolean gri, boolean cift, String arka, Acici acici) throws IOException {
-        int en = Math.round(210 / 25.4f * dpi), boy = Math.round(297 / 25.4f * dpi), kanal = gri ? 1 : 3, n = s.size() * kopya, no = 0;
+    private void raster(OutputStream o, Is is, int dpi, boolean gri, boolean cift, String arka, Acici acici) throws IOException {
+        List<byte[]> s = is.sayfalar;
+        int kopya = is.kopya, en = (int) Math.round(is.en / 25.4 * dpi), boy = (int) Math.round(is.boy / 25.4 * dpi), kanal = gri ? 1 : 3, n = s.size() * kopya, no = 0;
         int toplam = cift && s.size() % 2 == 1 ? n + kopya - 1 : n;
         yaz(o, "RaS2");
         byte[] rgb = new byte[en * 3], sat = new byte[en * kanal], once = new byte[en * kanal];
@@ -327,21 +353,21 @@ final class Ipp {
             boolean tersYuz = cift && i % 2 == 1, alt = tersYuz && !arka.equals("normal") && !arka.equals("manual-tumble"), ayna = alt && arka.equals("rotated");
             dinle.olay("ilerleme", "Yazıcıya gönderiliyor… " + ++no + "/" + n);
             Sayfa p = acici.ac(s.get(i), en, boy);
-            sayfa(o, p, en, boy, dpi, gri, cift, alt, ayna, toplam, rgb, sat, once);
+            sayfa(o, is, p, en, boy, dpi, gri, cift, alt, ayna, toplam, rgb, sat, once);
             if (cift && kopya > 1 && i == s.size() - 1 && s.size() % 2 == 1 && t < kopya - 1)
-                sayfa(o, (y, r) -> java.util.Arrays.fill(r, (byte) 255), en, boy, dpi, gri, true, false, false, toplam, rgb, sat, once);
+                sayfa(o, is, (y, r) -> java.util.Arrays.fill(r, (byte) 255), en, boy, dpi, gri, true, false, false, toplam, rgb, sat, once);
         }
     }
 
-    private static void sayfa(OutputStream o, Sayfa p, int en, int boy, int dpi, boolean gri, boolean cift, boolean alt, boolean ayna, int n, byte[] rgb, byte[] sat, byte[] once) throws IOException {
+    private static void sayfa(OutputStream o, Is is, Sayfa p, int en, int boy, int dpi, boolean gri, boolean cift, boolean alt, boolean ayna, int n, byte[] rgb, byte[] sat, byte[] once) throws IOException {
         int kanal = gri ? 1 : 3;
         byte[] h = new byte[1796];
         metin(h, 0, "PwgRaster");
         koy(h, 272, cift ? 1 : 0); koy(h, 276, dpi); koy(h, 280, dpi);
-        koy(h, 352, 595); koy(h, 356, 842); koy(h, 372, en); koy(h, 376, boy);
+        koy(h, 352, (int) Math.round(is.en * 72 / 25.4)); koy(h, 356, (int) Math.round(is.boy * 72 / 25.4)); koy(h, 372, en); koy(h, 376, boy);
         koy(h, 384, 8); koy(h, 388, 8 * kanal); koy(h, 392, en * kanal); koy(h, 400, gri ? 18 : 19); koy(h, 420, kanal);
         koy(h, 452, n); koy(h, 456, ayna ? -1 : 1); koy(h, 460, alt ? -1 : 1);
-        metin(h, 1732, "iso_a4_210x297mm");
+        metin(h, 1732, is.medya.length() < 64 ? is.medya : "");
         o.write(h);
         int tekrar = 0;
         for (int y = 0; y < boy; y++) {

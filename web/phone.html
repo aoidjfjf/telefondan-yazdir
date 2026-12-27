@@ -45,6 +45,8 @@ h2{font-size:16px;margin:26px 0 4px;display:flex;justify-content:space-between;a
 .dlg .card{margin:8px 0}.dlg .card.on{border-color:var(--main);border-width:2px}
 .dlg p{color:var(--soft);margin:8px 0}
 .dlg form{display:flex;gap:8px;margin-top:8px}.dlg input{flex:1;min-width:0;height:48px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.row select{height:44px;max-width:58%;padding:0 10px;font:inherit;color:inherit;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.dlg textarea{width:100%;min-height:38vh;padding:12px;font:inherit;color:inherit;border:1px solid var(--line);border-radius:10px;background:var(--card);resize:vertical}
 .x{border:0;background:none;color:var(--soft);min-width:44px}
 .nav{display:flex;align-items:center;gap:8px;margin-bottom:10px}
 .nav output{flex:1;text-align:center;font-weight:600}
@@ -132,9 +134,11 @@ h2{font-size:16px;margin:26px 0 4px;display:flex;justify-content:space-between;a
       <button class="card" id="pcard"><span class="ic"><svg viewBox="0 0 24 24"><path d="M7 8V3h10v5M7 17H4v-7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v7h-3M7 14h10v7H7z"/></svg></span><span><b id="printer"></b><small id="psub"></small></span><svg viewBox="0 0 24 24" id="pchev"><path d="m9 6 6 6-6 6"/></svg></button>
       <div class="tiles" id="tiles">
         <button class="tile" data-t="foto"><span class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="m4 18 5-5 3 3 4-5 5 6"/></svg></span><b>Fotoğraf</b><small>Galeriden seç</small></button>
-        <button class="tile" data-t="belge"><span class="ic"><svg viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h5"/></svg></span><b>Belge</b><small>PDF ya da Word</small></button>
+        <button class="tile" data-t="belge"><span class="ic"><svg viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h5"/></svg></span><b>Belge</b><small id="belgeAlt">PDF ya da Word</small></button>
         <button class="tile" data-t="tara"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"/></svg></span><b>Belge tara</b><small>Kamerayla çek, düzelt, bas</small></button>
-        <button class="tile" data-t="vesika"><span class="ic"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="10" r="2.8"/><path d="M7.5 18c.6-2.6 2.3-3.8 4.500-3.800s3.900 1.200 4.500 3.800"/></svg></span><b>Vesikalık</b><small>5×6 cm, dört adet</small></button>
+        <button class="tile" data-t="vesika"><span class="ic"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="10" r="2.8"/><path d="M7.5 18c.6-2.6 2.3-3.8 4.5-3.8s3.9 1.2 4.5 3.8"/></svg></span><b>Vesikalık</b><small>5×6 cm, dört adet</small></button>
+        <button class="tile" data-t="web" hidden><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.5 6 3.5 9s-.5 6-3.5 9c-3-3-3.5-6-3.5-9S9 6 12 3"/></svg></span><b>Web sayfası</b><small>Siteyi aç, sayfayı bas</small></button>
+        <button class="tile" data-t="metin" hidden><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 6V4h16v2M12 4v16M9 20h6"/></svg></span><b>Metin yaz</b><small>Yaz ya da yapıştır, bas</small></button>
       </div>
       <div id="histBox" hidden><h2>Son çıktılar <button class="link" id="histClr">Temizle</button></h2><ul class="hist" id="hist"></ul></div>
     </div>
@@ -152,8 +156,12 @@ h2{font-size:16px;margin:26px 0 4px;display:flex;justify-content:space-between;a
         <div class="size"><input type="range" id="scale" min="5" max="200" aria-label="Boyut"><input type="text" id="wcm" inputmode="decimal" aria-label="Genişlik, santim"><span>×</span><input type="text" id="hcm" inputmode="decimal" aria-label="Yükseklik, santim"><span>cm</span></div>
       </div>
       <div class="row" id="gridRow" style="margin-top:12px"><span>Sayfada kaç foto</span><div class="step" id="grid"><button data-n="1">1</button><button data-n="2">2</button><button data-n="4">4</button></div></div>
-      <div class="row"><span>Kopya</span><div class="step"><button id="minus" aria-label="Azalt">−</button><output id="copies">1</output><button id="plus" aria-label="Artır">+</button></div></div>
+      <div class="row" id="kopyaRow"><span>Kopya</span><div class="step"><button id="minus" aria-label="Azalt">−</button><output id="copies">1</output><button id="plus" aria-label="Artır">+</button></div></div>
       <div class="row"><span>Renk</span><div class="seg" id="color"><button data-v="renkli" aria-pressed="true">Renkli</button><button data-v="sb" aria-pressed="false">Siyah-beyaz</button></div></div>
+      <div class="row" id="kagitRow"><label for="kagit">Kâğıt boyutu</label><select id="kagit"></select></div>
+      <div class="row" id="turRow"><label for="tur">Kâğıt türü</label><select id="tur"></select></div>
+      <div class="row" id="kaliteRow"><label for="kalite">Baskı kalitesi</label><select id="kalite"></select></div>
+      <div class="row" id="kenarRow"><span>Kenarsız bas</span><div class="seg" id="kenar"><button data-v="0" aria-pressed="true">Hayır</button><button data-v="1" aria-pressed="false">Evet</button></div></div>
       <div class="row" id="dupRow"><span>Kâğıdın iki yüzüne bas</span><div class="seg" id="duplex"><button data-v="0" aria-pressed="true">Hayır</button><button data-v="1" aria-pressed="false">Evet</button></div></div>
     </div>
     <p id="getApp" hidden><a style="color:var(--main)" href="https://github.com/aoidjfjf/telefondan-yazdir/raw/main/indir/Yazdir.apk">Evde değilken de yazdırmak için uygulamayı indir</a></p>
@@ -183,7 +191,8 @@ const $=i=>document.getElementById(i);
 const Net=!!document.querySelector('meta[name=yol][content=internet]'),ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
 const sir=v=>{try{if(v===undefined)return localStorage.getItem('sir')||'';v?localStorage.setItem('sir',v):localStorage.removeItem('sir');return true}catch{return v===undefined?'':false}};
 const App=window.Yerel||(Net?{eslesik:()=>!!sir(),coz:()=>sir(''),hazir(){},esles(t){const m=/^http:\/\/[\d.]+:\d+\/#[a-z0-9]{8}\.([a-z0-9]{26})$/.exec(t);return!!m&&sir(m[1])}}:null);
-const M=5,PW=210,PH=297;               // milimetre
+let M=5,PW=210,PH=297;                 // milimetre: kenar payı, kâğıdın eni ve boyu
+let kenarsiz=false;
 let pages=[],cur=0,sel=null,copies=1,mono=false,duplex=false,busy=false,key='',px=1;
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 function say(t,bad){$('msg').textContent=t;$('msg').className=bad?'bad':''}
@@ -192,18 +201,21 @@ const dims=p=>p.yatay?[PH,PW]:[PW,PH];
 /* ---------- eşleşme ---------- */
 const store={get(){try{return localStorage.getItem('kod')||''}catch{return''}},set(v){try{localStorage.setItem('kod',v)}catch{}}};
 const kv={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
-const Wifi=!!window.Yerel;              // bilgisayarsız basma sadece Android uygulamasında var
+const Wifi=!!window.Yerel;              // telefon uygulamasının içindeyiz
+const Ios=!!window.Yerel?.ios;          // iPhone uygulaması: WiFi yazıcıya AirPrint ile basar
 // Seçili yazıcı: {tur:'pc'} ya da {tur:'wifi',ad,adres,renk,cift}
 function target(){
   if(!App)return{tur:'pc'};
   const s=kv.get('secili','pc'),w=Wifi&&kv.get('yazicilar',[]).find(y=>y.adres===s);
+  if(Ios&&(s==='airprint'||!App.eslesik()))return{tur:'wifi',ad:'AirPrint yazıcısı',adres:'airprint'};
   return w?{tur:'wifi',...w}:App.eslesik()?{tur:'pc'}:null;
 }
 function card(){
   if(!App)return;
   const t=target(),b=$('printer');b.className='';
   b.textContent=!t?'Yazıcı seç':t.tur==='wifi'?t.ad:'Bilgisayardaki yazıcı';
-  $('psub').textContent=!t?(Wifi?"WiFi'lı yazıcı ya da bilgisayar":'Bilgisayarla eşleştir'):t.tur==='wifi'?"WiFi'dan, bilgisayarsız":'Bilgisayar üzerinden, dışarıdan da basar';
+  $('psub').textContent=!t?(Wifi?"WiFi'lı yazıcı ya da bilgisayar":'Bilgisayarla eşleştir'):Ios&&t.tur==='wifi'?"WiFi'dan, yazıcıyı basarken seçersin":t.tur==='wifi'?"WiFi'dan, bilgisayarsız":'Bilgisayar üzerinden, dışarıdan da basar';
+  ayar();
 }
 function show(ok){$('pair').hidden=ok;$('app').hidden=!ok;$('pairApp').hidden=!App;$('pairForm').hidden=!!App;$('getApp').hidden=!!App;$('pchev').hidden=!App;$('pairBack').hidden=!Wifi&&!(App&&App.eslesik());$('addHome').hidden=!(Net&&ios&&!navigator.standalone);card();draw()}
 $('pairBack').onclick=()=>show(true);
@@ -242,11 +254,13 @@ function gotQR(t){
 let jsqr;
 const loadQR=()=>jsqr||(jsqr=new Promise((ok,no)=>{const s=document.createElement('script');s.src='lib/jsQR.js';s.onload=ok;s.onerror=()=>{jsqr=null;no(new Error('Okuyucu açılamadı.'))};document.head.append(s)}));
 function readQR(src,w,h){const c=document.createElement('canvas');const s=Math.min(1,900/Math.max(w,h));c.width=w*s;c.height=h*s;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(src,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height);return window.jsQR(d.data,c.width,c.height)?.data||''}
+window.qrGeldi=t=>{if(!gotQR(t))$('pairMsg').textContent='Bu, bilgisayardaki programın kodu değil.'};
 let stream;
 function camOff(){stream?.getTracks().forEach(t=>t.stop());stream=null;$('cam').hidden=true;$('shot').hidden=$('camOk').hidden=true;$('camTip').textContent=''}
 $('camNo').onclick=camOff;
 $('scan').onclick=async()=>{
   $('pairMsg').textContent='';
+  if(Ios)return Yerel.qr();
   try{await loadQR();stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}})}
   catch{$('pairMsg').textContent='Kamera açılamadı. Kamera iznini ver ya da kare kodun fotoğrafını çekip seç.';return}
   $('cam').hidden=false;const v=$('video');v.srcObject=stream;await v.play().catch(()=>{});
@@ -281,6 +295,60 @@ async function setSrc(it,blob){
 }
 function fit(it,x,y,w,h){const s=Math.min(w/it.nw,h/it.nh);it.w=it.nw*s;it.h=it.nh*s;it.x=x+(w-it.w)/2;it.y=y+(h-it.h)/2}
 function fitPage(p,it){const[W,H]=dims(p);fit(it,M,M,W-2*M,H-2*M)}
+async function pdfPages(f,ad){
+  let doc;try{doc=await openPdf(f)}catch{throw new Error('Bu PDF açılamadı, şifreli olabilir: '+ad)}
+  const file=f.name.toLowerCase().endsWith('.pdf')?f:new File([f],f.name+'.pdf'),out=[];
+  for(let no=1;no<=doc.numPages;no++){
+    const v=(await doc.getPage(no)).getViewport({scale:1});
+    const it={pdf:{doc,no},nw:v.width,nh:v.height},p={items:[it],yatay:v.width>v.height,ad,ham:{file,no,of:doc.numPages}};
+    const[W,H]=dims(p);fit(it,0,0,W,H);out.push(p);
+  }
+  return out;
+}
+
+/* ---------- Word, Excel, metin: telefonda PDF'e çevrilir ---------- */
+const CEVIR=/\.(docx|xlsx|xls|csv|txt)$/i;
+const betik=u=>betik[u]||(betik[u]=new Promise((ok,no)=>{const s=document.createElement('script');s.src='lib/'+u;s.onload=ok;s.onerror=()=>{delete betik[u];no(new Error('Belge okuyucu açılamadı.'))};document.head.append(s)}));
+let pdfBekle=null;
+window.pdfHazir=(u,h)=>{const b=pdfBekle;pdfBekle=null;b?.(u,h)};
+// Belgeyi, içinde betik çalışmayan ve internete çıkamayan ayrı bir sayfada PDF yapar. kenar: üst, sağ, alt, sol (mm)
+async function htmlPdf(html,ad,yatay,kenar){
+  // Android boşlukları @page kuralından, iPhone kenar değerinden alır.
+  Yerel.hBasla();await push(new Blob([html.replace('</head>',`<style>@page{size:${yatay?PH:PW}mm ${yatay?PW:PH}mm;margin:${kenar.map(k=>k.toFixed(1)+'mm').join(' ')}}</style></head>`)]));
+  const u=await new Promise((ok,no)=>{pdfBekle=(u,h)=>u?ok(u):no(new Error(h||'Belge çevrilemedi: '+ad));Yerel.hBitir(JSON.stringify({en:yatay?PH:PW,boy:yatay?PW:PH,kenar}))});
+  const r=await fetch(u);if(!r.ok)throw new Error('Belge çevrilemedi: '+ad);
+  return new File([await r.blob()],ad+'.pdf',{type:'application/pdf'});
+}
+const govde=(stil,ic)=>`<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><style>*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;color:#000;background:#fff}${stil}</style></head><body>${ic}</body></html>`;
+const metinPdf=(t,ad)=>{const d=document.createElement('div');d.textContent=t;return htmlPdf(govde('body{font:12pt/1.45 sans-serif;white-space:pre-wrap;overflow-wrap:anywhere}',d.innerHTML),ad,false,[15,15,15,15])};
+async function toPdf(f){
+  const e=f.name.split('.').pop().toLowerCase();
+  if(e==='txt'){
+    const b=await f.arrayBuffer();let t;try{t=new TextDecoder('utf-8',{fatal:true}).decode(b)}catch{t=new TextDecoder('windows-1254').decode(b)}
+    return metinPdf(t,f.name);
+  }
+  if(e==='docx'){
+    await betik('jszip.min.js');await betik('docx-preview.min.js');
+    const k=document.createElement('div'),st=document.createElement('div');
+    try{await docx.renderAsync(await f.arrayBuffer(),k,st,{inWrapper:false,breakPages:true,ignoreLastRenderedPageBreak:true,useBase64URL:true,renderAltChunks:false,experimental:false,renderChanges:false,renderComments:false})}
+    catch{throw new Error('Bu Word dosyası açılamadı: '+f.name)}
+    const q=[...k.querySelectorAll('section')],b=q[0]?.style,mm=v=>{const m=/^([\d.]+)(pt|px|in|cm|mm)$/.exec(v||'');return m?m[1]*{pt:.3528,px:.2646,in:25.4,cm:10,mm:1}[m[2]]:0};
+    if(!b)throw new Error('Bu Word dosyası boş görünüyor: '+f.name);
+    const kn=[b.paddingTop,b.paddingRight,b.paddingBottom,b.paddingLeft].map(v=>clamp(mm(v)||20,5,60)),yatay=mm(b.width)>mm(b.minHeight||b.height)&&mm(b.minHeight||b.height)>0;
+    for(const x of q)x.style.cssText='';
+    k.querySelectorAll('script,iframe,object,embed,link').forEach(x=>x.remove());
+    // iPhone 1 pikselden ince çizgiyi hiç basmıyor; Word'ün düz yazı tipleri de onda yok.
+    const ince=t=>t.replace(/(^|[^\d.])0?\.\d+pt(?= (?:solid|dashed|dotted|double))/g,(_,a)=>a+'1px'),tip=Ios?['Calibri','Aptos','Tahoma','Segoe UI','Carlito'].map(a=>`@font-face{font-family:"${a}";src:local("Helvetica Neue"),local("HelveticaNeue")}@font-face{font-family:"${a}";font-weight:700;src:local("Helvetica Neue Bold"),local("HelveticaNeue-Bold")}`).join(''):'';
+    return htmlPdf(govde(tip,ince(st.innerHTML)+`<style>section.docx{box-shadow:none!important;margin:0!important;padding:0!important;width:auto!important;min-height:0!important;display:block!important}section.docx+section.docx{break-before:page}img{max-width:100%}</style>`+ince(k.innerHTML)),f.name,yatay,kn);
+  }
+  const w=new Worker('lib/tablo.js'),csv=e==='csv';let veri=await f.arrayBuffer();
+  if(csv){try{veri=new TextDecoder('utf-8',{fatal:true}).decode(veri)}catch{veri=new TextDecoder('windows-1254').decode(veri)}}
+  const c=await new Promise(ok=>{const z=setTimeout(()=>ok({hata:'uzun'}),30000);w.onmessage=m=>{clearTimeout(z);ok(m.data)};w.onerror=()=>ok({hata:'okuma'});w.postMessage({veri,metin:csv})});w.terminate();
+  if(c.hata)throw new Error('Bu tablo açılamadı: '+f.name);
+  if(!c.sayfalar.length)throw new Error('Bu tablo boş görünüyor: '+f.name);
+  const n=Math.max(...c.sayfalar.map(x=>x.sutun)),pt=clamp(11-Math.max(0,n-6)*.6,5,11);
+  return htmlPdf(govde(`body{font:${pt}pt/1.3 sans-serif}h2{font-size:1.2em;margin:0 0 6px}table{border-collapse:collapse;margin-bottom:16px}table+h2{break-before:page}td{border:1px solid #999;padding:3px 5px;vertical-align:top;overflow-wrap:anywhere}.n{text-align:right;white-space:nowrap}tr{break-inside:avoid}`,c.sayfalar.map(x=>x.html).join('')),f.name,n>7,[10,10,10,10]);
+}
 async function addFiles(fs){
   if(busy||!fs.length)return;
   busy=true;say('Açılıyor…');draw();
@@ -293,29 +361,33 @@ async function addFiles(fs){
         const[c,x]=canvas(im.naturalWidth*s,im.naturalHeight*s);x.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(im.src);
         const it=await setSrc({},await toBlob(c)),p={items:[it],yatay:it.nw>it.nh,ad:f.name};fitPage(p,it);pages.push(p);
       }else if(/\.pdf$/i.test(f.name)||f.type==='application/pdf'){
-        let doc;try{doc=await openPdf(f)}catch{throw new Error('Bu PDF açılamadı, şifreli olabilir: '+f.name)}
-        const file=f.name.toLowerCase().endsWith('.pdf')?f:new File([f],f.name+'.pdf');
-        for(let no=1;no<=doc.numPages;no++){
-          const v=(await doc.getPage(no)).getViewport({scale:1});
-          const it={pdf:{doc,no},nw:v.width,nh:v.height},p={items:[it],yatay:v.width>v.height,ad:f.name,ham:{file,no,of:doc.numPages}};
-          const[W,H]=dims(p);fit(it,0,0,W,H);pages.push(p);
-        }
-      }else if(/\.(docx?|odt|rtf)$/i.test(f.name))pages.push({items:[],word:f,ad:f.name});
+        pages.push(...await pdfPages(f,f.name));
+      }else if(Wifi&&CEVIR.test(f.name)&&!(/\.docx$/i.test(f.name)&&target()?.tur==='pc'))pages.push(...await pdfPages(await toPdf(f),f.name));
+      else if(/\.(docx?|odt|rtf)$/i.test(f.name))pages.push({items:[],word:f,ad:f.name});
       else throw new Error('Bu dosya türü desteklenmiyor: '+f.name);
     }catch(e){err=e.message}
   }
   busy=false;say(err,true);
   if(pages.length>first)go(first);else draw();
 }
-const DOC='application/pdf,.pdf,.doc,.docx,.odt,.rtf';
+const DOC='application/pdf,.pdf,.doc,.docx,.odt,.rtf'+(Wifi?',.xlsx,.xls,.csv,.txt':'');
+if(Wifi){$('belgeAlt').textContent='PDF, Word, Excel, metin';$('tiles').querySelectorAll('[hidden]').forEach(b=>b.hidden=false)}
 function pick(t){
   if(busy)return;say('');
   if(t==='foto'||t==='belge'){$('file').accept=t==='foto'?'image/*':DOC;$('file').click()}
   else if(t==='vesika')$('oneFile').click();
+  else if(t==='web')Yerel.web();
+  else if(t==='metin')metinYaz('');
+  else if(Ios)Yerel.tara();
   else if(Wifi)scan();else $('capFile').click();
 }
+window.metinGeldi=t=>{if(!busy)metinYaz(t)};
+function metinYaz(ilk){
+    const d=pencere('Metin yaz'),a=el('textarea'),b=el('button','Sayfaya koy','go');a.setAttribute('aria-label','Basılacak metin');b.style.marginTop='12px';d.append(a,b);a.value=ilk;a.focus();
+    b.onclick=async()=>{const v=a.value.trimEnd();if(!v)return;shut();busy=true;say('Hazırlanıyor…');draw();const n=pages.length;try{pages.push(...await pdfPages(await metinPdf(v,'Metin'),'Metin'));say('')}catch(e){say(e.message,true)}busy=false;go(n)};
+}
 $('tiles').onclick=e=>{const b=e.target.closest('[data-t]');if(b)pick(b.dataset.t)};
-$('add').onclick=()=>{const d=pencere('Ne eklensin?'),t=$('tiles').cloneNode(true);t.id='';t.querySelector('[data-t=vesika]').remove();t.onclick=e=>{const b=e.target.closest('[data-t]');if(b){shut();pick(b.dataset.t)}};d.append(t)};
+$('add').onclick=()=>{const d=pencere('Ne eklensin?'),t=$('tiles').cloneNode(true);t.id='';t.querySelector('[data-t=vesika]').remove();t.style.gridAutoRows='auto';t.onclick=e=>{const b=e.target.closest('[data-t]');if(b){shut();pick(b.dataset.t)}};d.append(t)};
 $('oneFile').onchange=async()=>{const f=[...$('oneFile').files].slice(0,1);$('oneFile').value='';const n=pages.length;await addFiles(f);if(pages.length>n)passport()};
 $('capFile').onchange=async()=>{const f=$('capFile').files[0];$('capFile').value='';if(!f)return;try{const c=await quad(await loadImg(URL.createObjectURL(f)));if(c)await addScan(c)}catch{say('Fotoğraf açılamadı, tekrar dene.',true)}};
 // Vesikalık: 5×6 oranında yüzü kadraja aldırır, sonra dört adet dizer.
@@ -325,6 +397,34 @@ async function passport(){
   for(let i=1;i<4;i++)p.items.push({...it,el:null,crop:{...it.crop},x:M+(i%3)*52,y:M+(i/3|0)*62});
   sel=null;draw();
 }
+
+/* ---------- kâğıt ve kalite ---------- */
+// ad, en, boy (mm), yazıcı dilindeki adları; pc: bilgisayar yolunda da var
+const KAGIT={a4:['A4',210,297,['iso_a4_210x297mm'],1],a5:['A5',148,210,['iso_a5_148x210mm'],1],a6:['A6',105,148,['iso_a6_105x148mm'],1],a3:['A3',297,420,['iso_a3_297x420mm'],1],
+  letter:['Letter',215.9,279.4,['na_letter_8.5x11in'],1],f10:['Foto 10×15',101.6,152.4,['na_index-4x6_4x6in','om_small-photo_100x150mm']],f13:['Foto 13×18',127,177.8,['na_5x7_5x7in']]};
+const TUR={stationery:'Düz kâğıt','photographic-glossy':'Parlak foto kâğıdı','photographic-matte':'Mat foto kâğıdı','photographic-semi-gloss':'Yarı parlak foto','photographic-high-gloss':'Çok parlak foto',photographic:'Foto kâğıdı',cardstock:'Karton',envelope:'Zarf',labels:'Etiket'};
+const KALITE={3:'Taslak, hızlı',4:'Normal',5:'Yüksek'};
+let kagit='a4';
+const medya=(k,t)=>KAGIT[k][3].find(m=>t.kagitlar?.includes(m));
+function sec(e,l,v){e.replaceChildren(...l.map(([a,b])=>{const o=el('option',b);o.value=a;return o}));e.value=l.some(q=>q[0]===v)?v:l[0]?.[0]??''}
+// Seçili yazıcının bildiği seçenekleri gösterir; bilmediğini hiç göstermez.
+function ayar(){
+  const t=target(),w=t?.tur==='wifi'&&!Ios,l=Object.keys(KAGIT).filter(k=>Ios&&t?.tur==='wifi'?true:w?medya(k,t)||k==='a4':KAGIT[k][4]);
+  sec($('kagit'),l.map(k=>[k,KAGIT[k][0]]),kagit);kagitSec($('kagit').value);
+  const u=w?(t.turler||[]).filter(x=>TUR[x]):[],q=w?(t.kaliteler||[]).filter(x=>KALITE[x]):[];
+  sec($('tur'),[['','Otomatik'],...u.map(x=>[x,TUR[x]])],$('tur').value);sec($('kalite'),[['','Otomatik'],...q.map(x=>[x,KALITE[x]])],$('kalite').value);
+  $('kopyaRow').hidden=Ios&&t?.tur==='wifi';  // iPhone'da kopya sayısı yazdırma penceresinden seçilir
+  $('turRow').hidden=u.length<2;$('kaliteRow').hidden=q.length<2;
+  const kn=w&&!!t.kenarsiz;$('kenarRow').hidden=!kn;if(!kn&&kenarsiz)kenarSec(false);
+}
+function kagitSec(k){
+  const[,w,h]=KAGIT[k];kagit=k;if(w===PW&&h===PH)return;
+  PW=w;PH=h;yenidenSig();
+}
+function kenarSec(v){kenarsiz=v;M=v?0:5;for(const b of $('kenar').children)b.setAttribute('aria-pressed',(b.dataset.v==='1')===v);yenidenSig()}
+function yenidenSig(){for(const p of pages){if(p.word)continue;const[W,H]=dims(p);if(p.ham)fit(p.items[0],0,0,W,H);else if(p.items.length===1)fitPage(p,p.items[0]);else for(const i of p.items){i.x=clamp(i.x,8-i.w,W-8);i.y=clamp(i.y,8-i.h,H-8)}}}
+$('kagit').onchange=e=>{kagitSec(e.target.value);draw()};
+$('kenar').onclick=e=>{const v=e.target.dataset.v;if(v){kenarSec(v==='1');draw()}};
 
 /* ---------- alttan açılan pencere ---------- */
 let onShut=null;
@@ -348,13 +448,15 @@ $('pcard').onclick=()=>{
   const d=pencere('Yazıcı seç'),t=target(),liste=kv.get('yazicilar',[]),bitir=v=>{kv.set('secili',v);shut();card();draw()};
   if(App.eslesik())d.append(row('Bilgisayardaki yazıcı','Evin dışından da basar',t?.tur==='pc',()=>bitir('pc')));
   for(const y of liste)d.append(row(y.ad,"WiFi'dan, bilgisayarsız",t?.adres===y.adres,()=>bitir(y.adres),()=>{kv.set('yazicilar',liste.filter(q=>q!==y));$('pcard').onclick();card()}));
+  const pcBtn=()=>{const pc=el('button',App.eslesik()?'Başka bilgisayarla eşleştir':"WiFi'sız yazıcı: bilgisayarla eşleştir");pc.style.cssText='width:100%;margin-top:14px';pc.onclick=()=>{shut();show(false)};d.append(pc)};
+  if(Ios){d.append(row('AirPrint yazıcısı',"WiFi'dan, yazıcıyı basarken seçersin",t?.tur==='wifi',()=>bitir('airprint')));return pcBtn()}
   const m=el('p',"WiFi'daki yazıcılar aranıyor…"),yeni=el('div');d.append(m,yeni);
   const ekle=async(adres,ad)=>{
     m.className='';m.textContent=(ad||'Yazıcı')+' kontrol ediliyor…';
     const b=await sor(adres);
     if(b.hata){m.className='bad';m.textContent=b.hata;return}
     if(!b.bicim){m.className='bad';m.textContent='Bu yazıcı bilgisayarsız basmayı desteklemiyor. Bilgisayar yolunu kullan.';return}
-    kv.set('yazicilar',[...kv.get('yazicilar',[]).filter(q=>q.adres!==adres),{ad:ad||b.ad||'WiFi yazıcı',adres,renk:b.renk,cift:b.cift}]);bitir(adres);
+    kv.set('yazicilar',[...kv.get('yazicilar',[]).filter(q=>q.adres!==adres),{ad:ad||b.ad||'WiFi yazıcı',adres,renk:b.renk,cift:b.cift,kagitlar:b.kagitlar,turler:b.turler,kaliteler:b.kaliteler,kenarsiz:b.kenarsiz}]);bitir(adres);
   };
   const gor=new Set(liste.map(y=>y.adres));
   window.yaziciBulundu=y=>{if(gor.has(y.adres))return;gor.add(y.adres);m.textContent='Bulunan yazıcılar:';yeni.append(row(y.ad,y.adres.replace(/^ipp:\/\/([^/:]+).*/,'$1'),false,()=>ekle(y.adres,y.ad)))};
@@ -364,7 +466,7 @@ $('pcard').onclick=()=>{
   const f=el('form'),i=el('input'),b=el('button','Ekle');i.placeholder='Yazıcının IP adresi';i.setAttribute('aria-label','Yazıcının IP adresi');i.inputMode='decimal';f.append(i,b);
   f.onsubmit=e=>{e.preventDefault();const v=i.value.trim().replace(/,/g,'.');if(!/^(\d{1,3}\.){3}\d{1,3}(:\d{1,5})?$/.test(v)){m.className='bad';m.textContent='IP adresini 192.168.1.20 gibi yaz.';return}ekle('ipp://'+(v.includes(':')?v:v+':631')+'/ipp/print')};
   d.append(f);
-  const pc=el('button',App.eslesik()?'Başka bilgisayarla eşleştir':"WiFi'sız yazıcı: bilgisayarla eşleştir");pc.style.cssText='width:100%;margin-top:14px';pc.onclick=()=>{shut();show(false)};d.append(pc);
+  pcBtn();
 };
 $('pickPages').onclick=()=>{
   if(busy)return;
@@ -445,6 +547,8 @@ function clean(T,w,h){
   }
 }
 $('file').onchange=()=>{const f=[...$('file').files];$('file').value='';addFiles(f)};
+// iPhone'un kendi belge tarayıcısından gelen, düzeltilmiş sayfalar
+window.taramaGeldi=async l=>{for(const u of l){const c=await loadImg(u),[k,x]=canvas(c.naturalWidth,c.naturalHeight);x.drawImage(c,0,0);await addScan(k)}};
 window.dosyaGeldi=async l=>{const o=[];for(const d of l){try{const r=await fetch(d.url);if(!r.ok)throw 0;const b=await r.blob();o.push(new File([b],d.ad,{type:d.tur||b.type}))}catch{say('Paylaşılan dosya açılamadı: '+d.ad,true)}}addFiles(o)};
 
 /* ---------- çizim ---------- */
@@ -537,11 +641,11 @@ $('rot').onclick=()=>work(async it=>{
   const[W,H]=dims(pages[cur]);if(it.w>W||it.h>H)fitPage(pages[cur],it);
 });
 // En-boy oranına göre ortadan kırpıp tam santimle yerleştirir.
-const presets=[['Sayfaya sığdır'],['Yarım sayfa'],['10×15',100,150],['13×18',130,180],['Vesikalık 5×6',50,60]];
-$('presets').append(...presets.map(([t,a,b])=>{const e=document.createElement('button');e.textContent=t;e.onclick=()=>work(async it=>{
-  const p=pages[cur],[W,H]=dims(p),cx=it.x+it.w/2,cy=it.y+it.h/2;
-  if(!a){if(t[0]==='S')return fitPage(p,it);return p.yatay?fit(it,M,M,W/2-1.5*M,H-2*M):fit(it,M,M,W-2*M,H/2-1.5*M)}
-  const rw=it.rot%180?it.sh:it.sw,rh=it.rot%180?it.sw:it.sh,l=b!==60&&it.nw>it.nh,w=l?b:a,h=l?a:b,r=w/h*rh/rw;
+const presets=[['Sayfaya sığdır'],['Sayfayı doldur',-1],['Yarım sayfa'],['10×15',100,150],['13×18',130,180],['Vesikalık 5×6',50,60]];
+$('presets').append(...presets.map(o=>{const t=o[0];const e=document.createElement('button');e.textContent=t;e.onclick=()=>work(async it=>{
+  let[,a,b]=o;const p=pages[cur],[W,H]=dims(p),cx=it.x+it.w/2,cy=it.y+it.h/2;
+  if(a<0){a=W-2*M;b=H-2*M}else if(!a){if(t[0]==='S')return fitPage(p,it);return p.yatay?fit(it,M,M,W/2-1.5*M,H-2*M):fit(it,M,M,W-2*M,H/2-1.5*M)}
+  const rw=it.rot%180?it.sh:it.sw,rh=it.rot%180?it.sw:it.sh,l=b!==60&&o[1]>=0&&it.nw>it.nh,w=l?b:a,h=l?a:b,r=w/h*rh/rw;
   let c={...it.crop};if(c.w/c.h>r){const n=c.h*r;c.x+=(c.w-n)/2;c.w=n}else{const n=c.w/r;c.y+=(c.h-n)/2;c.h=n}
   Object.assign(it,await bake(it,it.rot,c),{w,h});
   if(b===60&&p.items.length===1){it.x=it.y=M;return}
@@ -642,7 +746,7 @@ async function build(){
   }
   const r=crypto.getRandomValues(new Uint8Array(16)),id=[...r].map(v=>'abcdefghijklmnopqrstuvwxyz234567'[v&31]).join('');
   const ad=pages[0].ad+(new Set(pages.map(p=>p.ad)).size>1?' ve diğerleri':'');
-  const h=new TextEncoder().encode(JSON.stringify({id,zaman:Date.now(),ad,kopya:copies,sb:mono,cift:duplex&&pages.length>1,parcalar}));
+  const h=new TextEncoder().encode(JSON.stringify({id,zaman:Date.now(),ad,kopya:copies,sb:mono,cift:duplex&&pages.length>1,kagit:KAGIT[kagit][0],parcalar}));
   const n=new Uint8Array(4);new DataView(n.buffer).setUint32(0,h.length);
   return{id,blob:new Blob([n,h,...data])};
 }
@@ -705,17 +809,22 @@ async function viaNet({id,blob}){
 }
 // Bilgisayarsız: her sayfa tam A4 resim olur; el değmemiş PDF, yazıcı biliyorsa aynen gider.
 async function viaWifi(t){
-  if(pages.some(p=>p.word))throw new Error("Word dosyası WiFi yazıcıya bilgisayarsız basılamaz. Dosyayı PDF yap ya da bilgisayar yolunu seç.");
-  say('Yazıcıya bakılıyor…');const b=await sor(t.adres);if(b.hata)throw new Error(b.hata);
+  for(let i=0;i<pages.length;i++)if(pages[i].word){
+    const f=pages[i].word;if(!CEVIR.test(f.name))throw new Error("Eski Word dosyası (.doc, .odt, .rtf) bilgisayarsız basılamaz. Dosyayı .docx ya da PDF yap, olmazsa bilgisayar yolunu seç.");
+    say('Word dosyası çevriliyor…');const l=await pdfPages(await toPdf(f),f.name);pages.splice(i,1,...l);i+=l.length-1;
+  }
+  let b={bicim:'application/pdf'};
+  if(!Ios){say('Yazıcıya bakılıyor…');b=await sor(t.adres);if(b.hata)throw new Error(b.hata)}
   const f=pages[0].ham;
-  Yerel.wBasla(JSON.stringify({ad:pages[0].ad,kopya:copies,sb:mono,cift:duplex&&pages.length>1}));
+  Yerel.wBasla(JSON.stringify({ad:pages[0].ad,kopya:Ios?1:copies,sb:mono,cift:duplex&&pages.length>1,en:PW,boy:PH,medya:Ios?'':medya(kagit,b)||'',tur:$('tur').value,kalite:+$('kalite').value||0,kenarsiz}));
   if(b.bicim==='application/pdf'&&f&&f.of===pages.length&&pages.every((p,i)=>p.ham?.file===f.file&&p.ham.no===i+1)){await push(f.file);Yerel.wBitir('pdf')}
   else{
     if(pages.length>60)throw new Error('WiFi yazıcıya bir seferde en fazla 60 sayfa gider. "Sayfa seç" ile böl.');
+    const k=300/25.4,cw=Math.round(PW*k),ch=Math.round(PH*k);
     for(const[i,p]of pages.entries()){
       say(`Hazırlanıyor… ${i+1}/${pages.length}`);
-      const k=3508/297,[c,x]=canvas(2480,3508);if(p.yatay){x.translate(2480,0);x.rotate(Math.PI/2)}
-      for(const it of p.items){const im=it.pdf?await renderPdf(it.pdf,p.ham?3508:2400):await loadImg(it.url);x.drawImage(im,it.x*k,it.y*k,it.w*k,it.h*k)}
+      const[c,x]=canvas(cw,ch);if(p.yatay){x.translate(cw,0);x.rotate(Math.PI/2)}
+      for(const it of p.items){const im=it.pdf?await renderPdf(it.pdf,p.ham?ch:2400):await loadImg(it.url);x.drawImage(im,it.x*k,it.y*k,it.w*k,it.h*k)}
       if(mono){x.setTransform(1,0,0,1,0,0);gray(c,x)}
       await push(await toBlob(c,.9));Yerel.wBitir('jpeg');c.width=c.height=0;
     }
@@ -729,7 +838,7 @@ async function push(blob){
   }
 }
 const olay=fn=>new Promise((ok,no)=>{
-  window.yerelOlay=(t,m)=>{if(t==='tamam')ok('Yazıcıya gönderildi ✓');else if(t==='beklemede')ok(m);else if(t==='hata')no(new Error(m));else say(m)};fn();
+  window.yerelOlay=(t,m)=>{if(t==='tamam')ok(m||'Yazıcıya gönderildi ✓');else if(t==='beklemede')ok(m);else if(t==='hata')no(new Error(m));else say(m)};fn();
 });
 // Uygulamada dosyayı telefon tarafındaki kod şifreleyip yollar.
 async function viaApp({id,blob}){App.basla(id);await push(blob);return olay(()=>App.gonder())}
