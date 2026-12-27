@@ -346,12 +346,13 @@ public final class MainActivity extends Activity {
     }
 
     /** Word, Excel ve metin: betik çalışmayan, internete çıkamayan ayrı bir sayfada dizilip PDF olur. */
-    private void htmlPdf(String html, double en, double boy, double[] kenar) {
+    private void htmlPdf(String html, double en, double boy) {
         WebView g = new WebView(this);
         g.getSettings().setJavaScriptEnabled(false);
         g.getSettings().setAllowFileAccess(false);
         g.getSettings().setAllowContentAccess(false);
         g.getSettings().setBlockNetworkLoads(true);
+        g.layout(0, 0, (int) (en * 4), (int) (boy * 4));
         boolean[] oldu = {false};
         Sayfalar.Son son = (f, h) -> {
             if (oldu[0]) return;
@@ -363,7 +364,7 @@ public final class MainActivity extends Activity {
         g.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return "data".equals(r.getUrl().getScheme()) ? null : bos(403); }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return true; }
-            @Override public void onPageFinished(WebView v, String u) { if (!oldu[0]) web.postDelayed(() -> Sayfalar.pdf(g, en, boy, kenar, son), 300); }
+            @Override public void onPageFinished(WebView v, String u) { if (!oldu[0]) web.postDelayed(() -> Sayfalar.pdf(g, en, boy, son), 300); }
         });
         g.loadDataWithBaseURL(null, html, "text/html", "utf-8", null);
         web.postDelayed(() -> son.bitti(null, "süre doldu"), 60_000);
@@ -430,12 +431,10 @@ public final class MainActivity extends Activity {
 
         @JavascriptInterface public void hBitir(String j) throws JSONException {
             JSONObject o = new JSONObject(j);
-            JSONArray k = o.getJSONArray("kenar");
             double en = o.getDouble("en"), boy = o.getDouble("boy");
-            double[] kenar = {k.getDouble(0), k.getDouble(1), k.getDouble(2), k.getDouble(3)};
             String html = new String(veri.toByteArray(), StandardCharsets.UTF_8);
             veri = null;
-            runOnUiThread(() -> htmlPdf(html, en, boy, kenar));
+            runOnUiThread(() -> htmlPdf(html, en, boy));
         }
 
         private String id;

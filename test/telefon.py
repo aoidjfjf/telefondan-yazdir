@@ -67,7 +67,7 @@ async def main():
             print('BELGE', ad, await js("[pages.length,pages[0]?.yatay,$('msg').textContent]"), flush=True)
             if ad[0] == 'S': shot('belge' + ad[-4:-1])
             if not await js("pages.length"): print('NSD', adb('shell', 'logcat', '-d', '-t', '200', '*:W').replace(chr(10), ' ## ')[-6000:])
-            assert await js("pages.length"); await js("geri()")
+            assert await js("pages.length") == {'Sözleşme.docx': 3, 'Satış.xlsx': 3}.get(ad, 1); await js("geri()")
         await js("Yerel.web()"); time.sleep(4); adb('shell', 'input', 'text', 'example.com'); adb('shell', 'input', 'keyevent', '66'); time.sleep(9); shot('web')
         adb('shell', 'uiautomator', 'dump', '/sdcard/u.xml'); x = adb('shell', 'cat', '/sdcard/u.xml')
         import re

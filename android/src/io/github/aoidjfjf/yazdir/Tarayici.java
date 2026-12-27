@@ -22,6 +22,7 @@ import java.util.regex.Pattern;
 /** Web sayfası basmak için küçük tarayıcı. Uygulamanın köprüsü bu sayfalara verilmez. */
 public final class Tarayici extends Activity {
     private static final Pattern ADRES = Pattern.compile("(?i)(https?://)?[\\p{L}\\p{N}-]+(\\.[\\p{L}\\p{N}-]+)+(:\\d+)?([/?#].*)?");
+    private static final String BOSLUK = "try{const s=new CSSStyleSheet();s.replaceSync('@page{margin:10mm}');document.adoptedStyleSheets=[...document.adoptedStyleSheets,s]}catch(e){}";
     private WebView web;
     private EditText adres;
     private Button bas;
@@ -99,7 +100,7 @@ public final class Tarayici extends Activity {
         bas.setEnabled(false);
         cubuk.setVisibility(ProgressBar.VISIBLE);
         String ad = web.getTitle() == null || web.getTitle().isEmpty() ? "Web sayfası" : web.getTitle();
-        Sayfalar.pdf(web, getIntent().getDoubleExtra("en", 210), getIntent().getDoubleExtra("boy", 297), new double[] {10, 10, 10, 10}, (f, h) -> {
+        web.evaluateJavascript(BOSLUK, x -> Sayfalar.pdf(web, 210, 297, (f, h) -> {
             if (f == null) {
                 bas.setEnabled(true);
                 cubuk.setVisibility(ProgressBar.INVISIBLE);
@@ -108,7 +109,7 @@ public final class Tarayici extends Activity {
             }
             setResult(RESULT_OK, new Intent().putExtra("dosya", f.getName()).putExtra("ad", ad.length() > 80 ? ad.substring(0, 80) : ad));
             finish();
-        });
+        }));
     }
 
     private void geri() { if (web.canGoBack()) web.goBack(); else finish(); }

@@ -315,7 +315,8 @@ let pdfBekle=null;
 window.pdfHazir=(u,h)=>{const b=pdfBekle;pdfBekle=null;b?.(u,h)};
 // Belgeyi, içinde betik çalışmayan ve internete çıkamayan ayrı bir sayfada PDF yapar. kenar: üst, sağ, alt, sol (mm)
 async function htmlPdf(html,ad,yatay,kenar){
-  Yerel.hBasla();await push(new Blob([html]));
+  // Android boşlukları @page kuralından, iPhone kenar değerinden alır.
+  Yerel.hBasla();await push(new Blob([html.replace('</head>',`<style>@page{size:${yatay?PH:PW}mm ${yatay?PW:PH}mm;margin:${kenar.map(k=>k.toFixed(1)+'mm').join(' ')}}</style></head>`)]));
   const u=await new Promise((ok,no)=>{pdfBekle=(u,h)=>u?ok(u):no(new Error(h||'Belge çevrilemedi: '+ad));Yerel.hBitir(JSON.stringify({en:yatay?PH:PW,boy:yatay?PW:PH,kenar}))});
   const r=await fetch(u);if(!r.ok)throw new Error('Belge çevrilemedi: '+ad);
   return new File([await r.blob()],ad+'.pdf',{type:'application/pdf'});

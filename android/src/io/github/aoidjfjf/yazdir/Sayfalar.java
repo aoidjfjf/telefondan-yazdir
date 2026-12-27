@@ -27,13 +27,13 @@ final class Sayfalar {
 
     private static int mil(double mm) { return (int) Math.round(mm / 25.4 * 1000); }
 
-    /** Ölçüler milimetre; kenar: üst, sağ, alt, sol. */
-    static void pdf(WebView w, double en, double boy, double[] kenar, Son son) {
+    /** Ölçüler milimetre. Boşluklar sayfanın kendi @page kuralından gelir: PrintAttributes boşluklarını WebView sürümleri farklı yorumluyor. */
+    static void pdf(WebView w, double en, double boy, Son son) {
         PrintAttributes o = new PrintAttributes.Builder()
             .setMediaSize(new PrintAttributes.MediaSize("kagit", "kagit", mil(en), mil(boy)))
             .setResolution(new PrintAttributes.Resolution("r", "r", 300, 300))
             .setColorMode(PrintAttributes.COLOR_MODE_COLOR)
-            .setMinMargins(new PrintAttributes.Margins(mil(kenar[3]), mil(kenar[0]), mil(kenar[1]), mil(kenar[2]))).build();
+            .setMinMargins(PrintAttributes.Margins.NO_MARGINS).build();
         try {
             File f = File.createTempFile("belge", ".pdf", klasor(w.getContext()));
             ParcelFileDescriptor d = ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_WRITE | ParcelFileDescriptor.MODE_TRUNCATE);
