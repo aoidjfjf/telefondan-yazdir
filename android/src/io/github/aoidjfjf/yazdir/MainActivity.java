@@ -363,7 +363,7 @@ public final class MainActivity extends Activity {
         g.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return "data".equals(r.getUrl().getScheme()) ? null : bos(403); }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return true; }
-            @Override public void onPageFinished(WebView v, String u) { if (!oldu[0]) v.postDelayed(() -> Sayfalar.pdf(g, en, boy, kenar, son), 300); }
+            @Override public void onPageFinished(WebView v, String u) { if (!oldu[0]) web.postDelayed(() -> Sayfalar.pdf(g, en, boy, kenar, son), 300); }
         });
         g.loadDataWithBaseURL(null, html, "text/html", "utf-8", null);
         web.postDelayed(() -> son.bitti(null, "süre doldu"), 60_000);

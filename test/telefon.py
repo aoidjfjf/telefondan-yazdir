@@ -66,6 +66,7 @@ async def main():
             await js(f"addFiles([new File([Uint8Array.from(atob('{b}'),c=>c.charCodeAt(0))],{json.dumps(ad)})])"); time.sleep(3)
             print('BELGE', ad, await js("[pages.length,pages[0]?.yatay,$('msg').textContent]"), flush=True)
             if ad[0] == 'S': shot('belge' + ad[-4:-1])
+            if not await js("pages.length"): print('NSD', adb('shell', 'logcat', '-d', '-t', '200', '*:W').replace(chr(10), ' ## ')[-6000:])
             assert await js("pages.length"); await js("geri()")
         await js("Yerel.web()"); time.sleep(4); adb('shell', 'input', 'text', 'example.com'); adb('shell', 'input', 'keyevent', '66'); time.sleep(9); shot('web')
         adb('shell', 'uiautomator', 'dump', '/sdcard/u.xml'); x = adb('shell', 'cat', '/sdcard/u.xml')
