@@ -2,7 +2,7 @@
 import asyncio, base64, json, os, subprocess, sys, time, urllib.request
 import websockets
 from PIL import Image
-PKG = 'io.github.aoidjfjf.yazdir'
+PKG = 'com.telefondanyazdir.app'; ANA = PKG + '/io.github.aoidjfjf.yazdir.MainActivity'
 def adb(*a, **k): return subprocess.run(['adb', *a], capture_output=True, text=not k.get('ham'), check=k.get('check', True)).stdout
 def shot(n):
     open(n + '.png', 'wb').write(adb('exec-out', 'screencap', '-p', ham=True))
@@ -10,7 +10,7 @@ def shot(n):
     print('IMG', n, base64.b64encode(open(n + '.jpg', 'rb').read()).decode(), flush=True)
 cfg = json.load(open(os.environ['XDG_CONFIG_HOME'] + '/TelefondanYazdir/ayarlar.json'))
 async def main():
-    adb('install', '-r', sys.argv[1]); adb('shell', 'am', 'start', '-W', '-n', PKG + '/.MainActivity')
+    adb('install', '-r', sys.argv[1]); adb('shell', 'am', 'start', '-W', '-n', ANA)
     for _ in range(30):
         pid = adb('shell', 'pidof', PKG, check=False).strip()
         if pid:
@@ -33,7 +33,7 @@ async def main():
         print('sürüm', await js('navigator.userAgent')); time.sleep(3); shot('esles')
         # WiFi yazıcı duyurusu: ikinci uygulama aynı cihazda kendini yazıcı diye tanıtır
         adb('install', '-r', sys.argv[2]); adb('shell', 'am', 'start', '-W', '-n', 'dene.paylas/.Duyur'); time.sleep(12)
-        adb('shell', 'am', 'start', '-n', PKG + '/.MainActivity'); time.sleep(2)
+        adb('shell', 'am', 'start', '-n', ANA); time.sleep(2)
         await js("$('pcard').click()"); time.sleep(9); print('BULUNAN', await js("$('dlg').innerText.replace(/\\n+/g,' | ')")); shot('yazici'); print('NSD', adb('shell','logcat','-d','-s','Yazdir:*').replace(chr(10),' ## ')); await js("shut()")
         adb('shell', 'pm', 'grant', PKG, 'android.permission.CAMERA')
         await js("$('tiles').querySelector('[data-t=tara]').click()"); time.sleep(7)
@@ -58,7 +58,27 @@ async def main():
             await js("$('pcard').click()")
             await js(f"(()=>{{const f=$('dlg').querySelector('form');f.querySelector('input').value='10.0.2.2:{kapi}';f.requestSubmit()}})()"); time.sleep(4)
             print('SECILEN', await js("[target()?.adres,target()?.ad,$('dim').hidden]")); await bas(ad, '')
-        shot('son'); await js("kv.set('secili','pc')")
+        shot('son')
+        # Word, Excel ve web sayfası telefonda PDF'e çevrilir
+        subprocess.run(['python3', 'test/belge.py', '/tmp'], check=True)
+        for ad in ('Sözleşme.docx', 'Satış.xlsx', 'liste.csv', 'not.txt'):
+            b = base64.b64encode(open('/tmp/' + ad, 'rb').read()).decode()
+            await js(f"addFiles([new File([Uint8Array.from(atob('{b}'),c=>c.charCodeAt(0))],{json.dumps(ad)})])"); time.sleep(3)
+            print('BELGE', ad, await js("[pages.length,pages[0]?.yatay,$('msg').textContent]"), flush=True)
+            if ad[0] == 'S': shot('belge' + ad[-4:-1])
+            assert await js("pages.length"); await js("geri()")
+        await js("Yerel.web()"); time.sleep(4); adb('shell', 'input', 'text', 'example.com'); adb('shell', 'input', 'keyevent', '66'); time.sleep(9); shot('web')
+        adb('shell', 'uiautomator', 'dump', '/sdcard/u.xml'); x = adb('shell', 'cat', '/sdcard/u.xml')
+        import re
+        m = re.search(r'text="Bu sayfayı yazdır"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x, re.I); a = list(map(int, m.groups()))
+        adb('shell', 'input', 'tap', str((a[0] + a[2]) // 2), str((a[1] + a[3]) // 2)); time.sleep(6)
+        print('WEB', await js("[pages.length,pages[0]?.ad,$('msg').textContent]")); shot('websayfa'); assert await js("pages.length"); await js("geri()")
+        # Foto kâğıdı, yüksek kalite, kenarsız (PWG yazıcı)
+        await js("$('pcard').click()"); await js("(()=>{const f=$('dlg').querySelector('form');f.querySelector('input').value='10.0.2.2:8502';f.requestSubmit()})()"); time.sleep(4)
+        print('SECENEK', await js("JSON.stringify(target())")); await js(ekle)
+        await js("$('kagit').value='f10';$('kagit').onchange({target:$('kagit')});$('tur').selectedIndex=$('tur').options.length-1;$('kalite').selectedIndex=$('kalite').options.length-1"); time.sleep(1); shot('foto10')
+        await js("$('go').onclick()"); s = await js("$('msg').textContent"); print('FOTO', s); assert '✓' in s
+        await js("$('kagit').value='a4';$('kagit').onchange({target:$('kagit')});kv.set('secili','pc')")
         # Başka uygulamadan Paylaş ile gelen PDF
         adb('shell', 'am', 'start', '-n', 'dene.paylas/.Paylas')
         time.sleep(8); print('PAYLAS', await js("[pages.length,pages[0]?.ad,$('msg').textContent]")); shot('paylas')

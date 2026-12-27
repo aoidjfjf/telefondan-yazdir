@@ -12,6 +12,7 @@ import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.Insets;
 import android.net.Uri;
 import android.net.nsd.NsdManager;
 import android.net.nsd.NsdServiceInfo;
@@ -20,6 +21,8 @@ import android.os.Bundle;
 import android.provider.OpenableColumns;
 import android.util.Base64;
 import android.util.Log;
+import android.view.View;
+import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
@@ -29,8 +32,11 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.Inet4Address;
@@ -62,7 +68,9 @@ public final class MainActivity extends Activity {
         ayar = getSharedPreferences("ayar", MODE_PRIVATE);
         web = new WebView(this);
         web.setBackgroundColor(Color.TRANSPARENT);
-        setContentView(web);
+        setContentView(kenarli(this, web));
+        geriTusu(this, this::geri);
+        if (b == null) Sayfalar.temizle(this);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -91,7 +99,8 @@ public final class MainActivity extends Activity {
                 Intent i = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType(belge ? "*/*" : "image/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, cok);
                 if (belge) i.putExtra(Intent.EXTRA_MIME_TYPES, new String[] {
                     foto ? "image/*" : "application/pdf", "application/pdf", "application/msword", "application/rtf", "text/rtf", "application/vnd.oasis.opendocument.text",
-                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.ms-excel",
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "text/csv", "text/comma-separated-values", "text/plain"});
                 try { startActivityForResult(i, 1); }
                 catch (ActivityNotFoundException e) { secici = null; return false; }
                 return true;
@@ -110,7 +119,29 @@ public final class MainActivity extends Activity {
 
     @SuppressWarnings("deprecation")
     @Override public void onBackPressed() {
+        geri();
+    }
+
+    private void geri() {
         web.evaluateJavascript("window.geri?geri():false", v -> { if (!"true".equals(v)) finish(); });
+    }
+
+    /** Android 13 ve sonrasında geri tuşu bu yolla geliyor. */
+    static void geriTusu(Activity a, Runnable r) {
+        if (Build.VERSION.SDK_INT >= 33) a.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, r::run);
+    }
+
+    /** Android 15 ve sonrasında uygulama ekranın kenarına kadar çiziliyor; içerik durum çubuğunun ve klavyenin altında kalmasın. */
+    static View kenarli(Activity a, View v) {
+        FrameLayout f = new FrameLayout(a);
+        f.setBackgroundColor(a.getColor(a.getResources().getIdentifier("zemin", "color", a.getPackageName())));
+        f.addView(v);
+        if (Build.VERSION.SDK_INT >= 35) f.setOnApplyWindowInsetsListener((k, i) -> {
+            Insets b = i.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+            k.setPadding(b.left, b.top, b.right, b.bottom);
+            return WindowInsets.CONSUMED;
+        });
+        return f;
     }
 
     @Override protected void onPause() { super.onPause(); araDur(); }
@@ -122,6 +153,12 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onActivityResult(int k, int sonuc, Intent d) {
+        if (k == 3 && sonuc == RESULT_OK && d != null) {
+            try {
+                js("dosyaGeldi", new JSONArray().put(new JSONObject().put("ad", d.getStringExtra("ad")).put("tur", "application/pdf").put("url", KOK + "uretilen/" + d.getStringExtra("dosya"))));
+            } catch (JSONException e) { throw new IllegalStateException(e); }
+            return;
+        }
         if (k != 1 || secici == null) return;
         Uri[] u = null;
         if (sonuc == RESULT_OK && d != null) {
@@ -172,6 +209,9 @@ public final class MainActivity extends Activity {
         try (Cursor c = getContentResolver().query(u, new String[] {OpenableColumns.DISPLAY_NAME}, null, null, null)) {
             if (c != null && c.moveToFirst() && c.getString(0) != null) return c.getString(0);
         } catch (RuntimeException e) { /* bazı uygulamalar ad vermez */ }
+        if ("application/vnd.openxmlformats-officedocument.wordprocessingml.document".equals(tur)) return "belge.docx";
+        if ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet".equals(tur)) return "tablo.xlsx";
+        if ("text/plain".equals(tur)) return "metin.txt";
         return "application/pdf".equals(tur) ? "belge.pdf" : tur != null && tur.startsWith("image/") ? "foto.jpg" : "belge";
     }
 
@@ -186,6 +226,11 @@ public final class MainActivity extends Activity {
                 synchronized (paylasilan) { u = paylasilan.get(Integer.parseInt(yol.substring(12))); }
                 InputStream in = getContentResolver().openInputStream(u);
                 return in == null ? bos(404) : new WebResourceResponse("application/octet-stream", null, in);
+            }
+            if (yol.startsWith("/uretilen/")) {
+                String ad = yol.substring(10);
+                if (!ad.matches("belge[0-9]+\\.pdf")) return bos(404);
+                return new WebResourceResponse("application/pdf", null, new FileInputStream(new File(Sayfalar.klasor(this), ad)));
             }
             if (yol.equals("/")) yol = "/phone.html";
             String tur = yol.endsWith(".html") ? "text/html" : yol.endsWith("js") ? "text/javascript" : yol.endsWith(".png") ? "image/png" : "application/octet-stream";
@@ -300,6 +345,30 @@ public final class MainActivity extends Activity {
         };
     }
 
+    /** Word, Excel ve metin: betik çalışmayan, internete çıkamayan ayrı bir sayfada dizilip PDF olur. */
+    private void htmlPdf(String html, double en, double boy, double[] kenar) {
+        WebView g = new WebView(this);
+        g.getSettings().setJavaScriptEnabled(false);
+        g.getSettings().setAllowFileAccess(false);
+        g.getSettings().setAllowContentAccess(false);
+        g.getSettings().setBlockNetworkLoads(true);
+        boolean[] oldu = {false};
+        Sayfalar.Son son = (f, h) -> {
+            if (oldu[0]) return;
+            oldu[0] = true;
+            if (f == null) Log.w("Yazdir", "çevrilemedi " + h);
+            js("pdfHazir", f == null ? "" : KOK + "uretilen/" + f.getName(), f == null ? "Belge çevrilemedi, tekrar dene." : "");
+            web.post(g::destroy);
+        };
+        g.setWebViewClient(new WebViewClient() {
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return "data".equals(r.getUrl().getScheme()) ? null : bos(403); }
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return true; }
+            @Override public void onPageFinished(WebView v, String u) { if (!oldu[0]) v.postDelayed(() -> Sayfalar.pdf(g, en, boy, kenar, son), 300); }
+        });
+        g.loadDataWithBaseURL(null, html, "text/html", "utf-8", null);
+        web.postDelayed(() -> son.bitti(null, "süre doldu"), 60_000);
+    }
+
     private static final Pattern YAZICI = Pattern.compile("ipp://(?:\\d{1,3}\\.){3}\\d{1,3}:\\d{1,5}/[A-Za-z0-9._~/%-]{0,120}");
 
     private final class Kopru {
@@ -316,7 +385,9 @@ public final class MainActivity extends Activity {
                         if (!YAZICI.matcher(a).matches()) throw new Ipp.Hata("Yazıcının adresi hatalı.");
                         Ipp.Cevap c = new Ipp(a, null).sor();
                         o.put("ad", c.ilk("printer-make-and-model", c.ilk("printer-info", ""))).put("renk", !c.ilk("color-supported", "true").equals("false"))
-                            .put("cift", c.hepsi("sides-supported").contains("two-sided-long-edge")).put("bicim", Ipp.bicim(c));
+                            .put("cift", c.hepsi("sides-supported").contains("two-sided-long-edge")).put("bicim", Ipp.bicim(c))
+                            .put("kagitlar", new JSONArray(c.hepsi("media-supported"))).put("turler", new JSONArray(Ipp.colVar(c) ? c.hepsi("media-type-supported") : new ArrayList<>()))
+                            .put("kaliteler", new JSONArray(c.hepsi("print-quality-supported"))).put("kenarsiz", Ipp.kenarsiz(c));
                     } catch (Ipp.Hata e) {
                         o.put("hata", e.getMessage());
                     } catch (IOException e) {
@@ -331,6 +402,7 @@ public final class MainActivity extends Activity {
             JSONObject o = new JSONObject(j);
             is = new Ipp.Is();
             is.ad = o.getString("ad"); is.kopya = Math.max(1, Math.min(50, o.getInt("kopya"))); is.sb = o.getBoolean("sb"); is.cift = o.getBoolean("cift");
+            is.en = o.getDouble("en"); is.boy = o.getDouble("boy"); is.medya = o.getString("medya"); is.tur = o.getString("tur"); is.kalite = o.getInt("kalite"); is.kenarsiz = o.getBoolean("kenarsiz");
             veri = new ByteArrayOutputStream();
         }
 
@@ -348,6 +420,22 @@ public final class MainActivity extends Activity {
                 new Ipp(a, MainActivity.this::olay).yazdir(i, MainActivity::ac);
                 runOnUiThread(() -> web.setKeepScreenOn(false));
             }).start();
+        }
+
+        @JavascriptInterface public void web() {
+            runOnUiThread(() -> startActivityForResult(new Intent(MainActivity.this, Tarayici.class), 3));
+        }
+
+        @JavascriptInterface public void hBasla() { veri = new ByteArrayOutputStream(); }
+
+        @JavascriptInterface public void hBitir(String j) throws JSONException {
+            JSONObject o = new JSONObject(j);
+            JSONArray k = o.getJSONArray("kenar");
+            double en = o.getDouble("en"), boy = o.getDouble("boy");
+            double[] kenar = {k.getDouble(0), k.getDouble(1), k.getDouble(2), k.getDouble(3)};
+            String html = new String(veri.toByteArray(), StandardCharsets.UTF_8);
+            veri = null;
+            runOnUiThread(() -> htmlPdf(html, en, boy, kenar));
         }
 
         private String id;

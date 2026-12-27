@@ -113,7 +113,7 @@ func printPDF(dir, pdf, printer string, o Options) error {
 	if o.Exact {
 		scale = "noscale"
 	}
-	set = append(set, fmt.Sprintf("%dx", o.Copies), color, scale, "paper=A4")
+	set = append(set, fmt.Sprintf("%dx", o.Copies), color, scale, "paper="+o.Paper.name)
 	if o.Duplex {
 		set = append(set, "duplexlong")
 	}

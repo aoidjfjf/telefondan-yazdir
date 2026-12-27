@@ -1,6 +1,6 @@
 #!/bin/bash
 set -euo pipefail
-cd "$(dirname "$0")"; w=$(mktemp -d); bt=$(ls -d "$ANDROID_HOME"/build-tools/3[4-6]* | sort -V | tail -1); aj=$(ls "$ANDROID_HOME"/platforms/android-3[4-6]/android.jar | sort -V | head -1)
+cd "$(dirname "$0")"; w=$(mktemp -d); bt=$(ls -d "$ANDROID_HOME"/build-tools/3[4-6]* | sort -V | tail -1); aj="$ANDROID_HOME/platforms/android-36/android.jar"
 mkdir "$w/as" "$w/c"; python3 -c "
 from PIL import Image, ImageDraw
 i=[Image.new('RGB',(1240,1754),c) for c in ('#dfd','#ddf')]

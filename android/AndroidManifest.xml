@@ -1,14 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.aoidjfjf.yazdir"
-    android:versionCode="2" android:versionName="0.3.0">
-    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="34"/>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.telefondanyazdir.app"
+    android:versionCode="10" android:versionName="1.0.0">
+    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="36"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.CAMERA"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <!-- Düz HTTP sadece ev ağındaki bilgisayara; içindeki veri ayrıca AES-GCM ile şifreli. -->
     <application android:label="Yazdır" android:icon="@mipmap/ikon" android:theme="@style/Tema"
-        android:allowBackup="false" android:largeHeap="true" android:usesCleartextTraffic="true">
-        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
+        android:allowBackup="false" android:largeHeap="true" android:usesCleartextTraffic="true"
+        android:enableOnBackInvokedCallback="true">
+        <activity android:name="io.github.aoidjfjf.yazdir.MainActivity" android:exported="true" android:launchMode="singleTask"
             android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode|density">
             <intent-filter>
@@ -25,7 +26,12 @@
                 <data android:mimeType="application/rtf"/>
                 <data android:mimeType="application/vnd.oasis.opendocument.text"/>
                 <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document"/>
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"/>
+                <data android:mimeType="application/vnd.ms-excel"/>
+                <data android:mimeType="text/csv"/>
             </intent-filter>
         </activity>
+        <activity android:name="io.github.aoidjfjf.yazdir.Tarayici" android:exported="false" android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode|density"/>
     </application>
 </manifest>

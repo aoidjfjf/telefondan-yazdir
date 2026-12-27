@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dene.paylas" android:versionCode="1">
     <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="34"/>
     <uses-permission android:name="android.permission.INTERNET"/>
-    <queries><package android:name="io.github.aoidjfjf.yazdir"/></queries>
+    <queries><package android:name="com.telefondanyazdir.app"/></queries>
     <application android:label="Paylasan">
         <activity android:name=".Paylas" android:exported="true"/>
         <activity android:name=".Duyur" android:exported="true"/>

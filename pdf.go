@@ -13,6 +13,26 @@ import (
 
 const a4W, a4H = 595.28, 841.89
 
+// paper yazdırma motorunun bildiği kâğıtlardan biri; ölçüler milimetre.
+type paper struct {
+	name string
+	w, h float64
+}
+
+func paperOf(name string) paper {
+	switch name {
+	case "A3":
+		return paper{"A3", 297, 420}
+	case "A5":
+		return paper{"A5", 148, 210}
+	case "A6":
+		return paper{"A6", 105, 148}
+	case "Letter":
+		return paper{"letter", 215.9, 279.4}
+	}
+	return paper{"A4", 210, 297}
+}
+
 type pdfBuf struct {
 	bytes.Buffer
 	offs []int
@@ -56,9 +76,10 @@ type pageSpec struct {
 	images    []placement
 }
 
-// buildPDF telefonda dizilen sayfaları birebir A4 PDF yapar. Yatay sayfa, dik kağıda döndürülerek yazılır.
-func buildPDF(pages []pageSpec) ([]byte, error) {
+// buildPDF telefonda dizilen sayfaları birebir ölçüde PDF yapar. Yatay sayfa, dik kağıda döndürülerek yazılır.
+func buildPDF(pages []pageSpec, kg paper) ([]byte, error) {
 	const pt = 72 / 25.4
+	pw, ph := kg.w*pt, kg.h*pt
 	p := &pdfBuf{}
 	p.WriteString("%PDF-1.4\n")
 	n, kids := 3, ""
@@ -70,9 +91,9 @@ func buildPDF(pages []pageSpec) ([]byte, error) {
 	p.obj(2, fmt.Sprintf("<< /Type /Pages /Kids [ %s] /Count %d >>", kids, len(pages)), nil)
 	n = 3
 	for _, pg := range pages {
-		c, res, height := "", "", a4H
+		c, res, height := "", "", ph
 		if pg.landscape {
-			c, height = fmt.Sprintf("0 1 -1 0 %.2f 0 cm\n", a4W), a4W
+			c, height = fmt.Sprintf("0 1 -1 0 %.2f 0 cm\n", pw), pw
 		}
 		for i, im := range pg.images {
 			if !(im.W > 0 && im.H > 0 && im.W < 5000 && im.H < 5000 && im.X > -5000 && im.X < 5000 && im.Y > -5000 && im.Y < 5000) {
@@ -97,7 +118,7 @@ func buildPDF(pages []pageSpec) ([]byte, error) {
 			res += fmt.Sprintf("/I%d %d 0 R ", i, n+2+i)
 			p.obj(n+2+i, fmt.Sprintf("<< /Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace %s /BitsPerComponent 8 /Filter /DCTDecode /Length %d >>", cfg.Width, cfg.Height, cs, len(data)), data)
 		}
-		p.obj(n, fmt.Sprintf("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %.2f %.2f] /Resources << /XObject << %s>> >> /Contents %d 0 R >>", a4W, a4H, res, n+1), nil)
+		p.obj(n, fmt.Sprintf("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %.2f %.2f] /Resources << /XObject << %s>> >> /Contents %d 0 R >>", pw, ph, res, n+1), nil)
 		p.obj(n+1, fmt.Sprintf("<< /Length %d >>", len(c)), []byte(c))
 		n += 2 + len(pg.images)
 	}
