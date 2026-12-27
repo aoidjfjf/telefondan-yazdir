@@ -6,8 +6,12 @@ WiFi'si olmayan USB yazıcıya, aynı ağdaki telefondan çıktı gönderir. Win
 - **[Telefon uygulamasını indir](https://github.com/aoidjfjf/telefondan-yazdir/raw/main/indir/Yazdir.apk)** (Android 10 ve üstü)
 - **[iPhone sayfası](https://aoidjfjf.github.io/telefondan-yazdir/)** (Safari'de aç, Paylaş, Ana Ekrana Ekle)
 
+**WiFi'lı yazıcı (Android, bilgisayar gerekmez):** Uygulamada yazıcı kutusuna dokun, listeden seç ya da IP adresini yaz. Yazıcının IPP desteklemesi gerekir (AirPrint/Mopria yazan çoğu model).
+
+**WiFi'sız yazıcı (bilgisayar üzerinden):**
+
 1. `TelefondanYazdir.exe` dosyasını yazıcının bağlı olduğu bilgisayarda aç, yazıcıyı seç, "Test sayfası bas" ile dene.
-2. Telefonda Yazdır uygulamasını aç, "Kare kodu okut" de, bilgisayardaki kare kodu göster. Bir kez yeter.
+2. Telefonda yazıcı kutusuna dokun, "bilgisayarla eşleştir" de, bilgisayardaki kare kodu okut. Bir kez yeter.
 3. Dosyayı seç ya da başka uygulamadan Paylaş ile gönder, sayfada boyutunu ayarla, Yazdır'a bas.
 
 Fotoğraf ve PDF doğrudan basılır. Word dosyası için bilgisayarda Word ya da LibreOffice gerekir.
