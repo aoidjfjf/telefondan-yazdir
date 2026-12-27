@@ -3,7 +3,8 @@ on: { push: { paths: ['ios/**', 'web/**', '.github/workflows/ios.yml'] }, workfl
 permissions: { contents: read }
 jobs:
   ios:
-    runs-on: macos-26
+    runs-on: ${{ matrix.os }}
+    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-15] } }   # biri sıra bulamazsa diğeri
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -11,6 +12,7 @@ jobs:
         with: { go-version: '1.26', cache: false }
       - name: Derle
         run: |
+          x=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1); [ -z "$x" ] || sudo xcode-select -s "$x"
           xcodebuild -version; xcrun simctl list devices available | grep -i 'iphone 17' || true
           brew install -q xcodegen > /dev/null; ios/hazirla.sh; pip3 install -q --break-system-packages python-docx openpyxl pillow
           cd ios; set -o pipefail
