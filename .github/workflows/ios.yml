@@ -1,0 +1,47 @@
+name: iPhone uygulaması
+on: { push: { paths: ['ios/**', 'web/**', '.github/workflows/ios.yml'] }, workflow_dispatch: }
+permissions: { contents: read }
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: '1.26', cache: false }
+      - name: Derle
+        run: |
+          xcodebuild -version; xcrun simctl list devices available | grep -i 'iphone 17' || true
+          brew install -q xcodegen > /dev/null; ios/hazirla.sh; pip3 install -q --break-system-packages python-docx openpyxl pillow
+          cd ios; set -o pipefail
+          xcodebuild build -project Yazdir.xcodeproj -scheme Yazdir -configuration Release -destination 'generic/platform=iOS' -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E 'error|warning: |BUILD' | sort -u
+          ls -la /tmp/dd/Build/Products/Release-iphoneos/Yazdir.app
+      - name: Simulatorde dene
+        run: |
+          mkdir -p /tmp/ios /tmp/cikti; export YZ_TEST_CIKTI=/tmp/cikti
+          go build -o /tmp/pcprog . ; (/tmp/pcprog --arka > /tmp/pc.log 2>&1 &) ; sleep 5
+          python3 test/belge.py /tmp/ios
+          python3 - "$(ipconfig getifaddr en0)" <<'P'
+          import glob,json,os,sys
+          from PIL import Image,ImageDraw
+          c=json.load(open(glob.glob(os.path.expanduser('~/Library/Application Support/TelefondanYazdir/ayarlar.json'))[0]))
+          json.dump({'ip':sys.argv[1],'key':c['key'],'secret':c['secret']},open('/tmp/ios/ayar.json','w'))
+          im=Image.effect_noise((2400,3000),60).convert('RGB');ImageDraw.Draw(im).rectangle((200,200,2200,900),fill='#0f5c4d');im.save('/tmp/ios/foto.jpg',quality=88)
+          P
+          d=$(xcrun simctl list devices available | grep 'iPhone 17 Pro Max' | head -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl boot $d; xcrun simctl bootstatus $d > /dev/null
+          xcrun simctl status_bar $d override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
+          (while sleep 0.5; do for f in /tmp/ios/iste_*; do [ -e "$f" ] || continue; xcrun simctl io $d screenshot "/tmp/ios/${f##*iste_}.png" > /dev/null 2>&1; rm -f "$f"; done; done) &
+          cd ios; set -o pipefail
+          xcodebuild test -project Yazdir.xcodeproj -scheme Yazdir -destination "id=$d" -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E 'error|SURUM|BELGE|PDF [0-9]|AIRPRINT|IPTAL|WEB|SONUC|Executed|TEST|crash|Fatal'
+      - name: Sonuc
+        if: always()
+        run: |
+          grep -E 'yazdır|kutu|hata' ~/Library/Application\ Support/TelefondanYazdir/kayit.log /tmp/pc.log | tail -20 || true; ls -la /tmp/cikti /tmp/ios
+          python3 - <<'P'
+          import base64,glob,io,os
+          from PIL import Image
+          for f in sorted(glob.glob('/tmp/ios/*.png')):
+              im=Image.open(f).convert('RGB');im.thumbnail((360,800));b=io.BytesIO();im.save(b,'JPEG',quality=70);print('IMG',os.path.basename(f)[:-4],base64.b64encode(b.getvalue()).decode())
+          for f in sorted(glob.glob('/tmp/ios/*.pdf')):
+              os.system(f"sips -s format png --resampleHeightWidthMax 700 '{f}' --out /tmp/k.png > /dev/null 2>&1");im=Image.open('/tmp/k.png').convert('RGB');b=io.BytesIO();im.save(b,'JPEG',quality=70);print('IMG','pdf_'+os.path.basename(f)[:-4],base64.b64encode(b.getvalue()).decode())
+          P

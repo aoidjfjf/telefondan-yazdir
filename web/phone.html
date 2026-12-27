@@ -156,7 +156,7 @@ h2{font-size:16px;margin:26px 0 4px;display:flex;justify-content:space-between;a
         <div class="size"><input type="range" id="scale" min="5" max="200" aria-label="Boyut"><input type="text" id="wcm" inputmode="decimal" aria-label="Genişlik, santim"><span>×</span><input type="text" id="hcm" inputmode="decimal" aria-label="Yükseklik, santim"><span>cm</span></div>
       </div>
       <div class="row" id="gridRow" style="margin-top:12px"><span>Sayfada kaç foto</span><div class="step" id="grid"><button data-n="1">1</button><button data-n="2">2</button><button data-n="4">4</button></div></div>
-      <div class="row"><span>Kopya</span><div class="step"><button id="minus" aria-label="Azalt">−</button><output id="copies">1</output><button id="plus" aria-label="Artır">+</button></div></div>
+      <div class="row" id="kopyaRow"><span>Kopya</span><div class="step"><button id="minus" aria-label="Azalt">−</button><output id="copies">1</output><button id="plus" aria-label="Artır">+</button></div></div>
       <div class="row"><span>Renk</span><div class="seg" id="color"><button data-v="renkli" aria-pressed="true">Renkli</button><button data-v="sb" aria-pressed="false">Siyah-beyaz</button></div></div>
       <div class="row" id="kagitRow"><label for="kagit">Kâğıt boyutu</label><select id="kagit"></select></div>
       <div class="row" id="turRow"><label for="tur">Kâğıt türü</label><select id="tur"></select></div>
@@ -254,11 +254,13 @@ function gotQR(t){
 let jsqr;
 const loadQR=()=>jsqr||(jsqr=new Promise((ok,no)=>{const s=document.createElement('script');s.src='lib/jsQR.js';s.onload=ok;s.onerror=()=>{jsqr=null;no(new Error('Okuyucu açılamadı.'))};document.head.append(s)}));
 function readQR(src,w,h){const c=document.createElement('canvas');const s=Math.min(1,900/Math.max(w,h));c.width=w*s;c.height=h*s;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(src,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height);return window.jsQR(d.data,c.width,c.height)?.data||''}
+window.qrGeldi=t=>{if(!gotQR(t))$('pairMsg').textContent='Bu, bilgisayardaki programın kodu değil.'};
 let stream;
 function camOff(){stream?.getTracks().forEach(t=>t.stop());stream=null;$('cam').hidden=true;$('shot').hidden=$('camOk').hidden=true;$('camTip').textContent=''}
 $('camNo').onclick=camOff;
 $('scan').onclick=async()=>{
   $('pairMsg').textContent='';
+  if(Ios)return Yerel.qr();
   try{await loadQR();stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}})}
   catch{$('pairMsg').textContent='Kamera açılamadı. Kamera iznini ver ya da kare kodun fotoğrafını çekip seç.';return}
   $('cam').hidden=false;const v=$('video');v.srcObject=stream;await v.play().catch(()=>{});
@@ -406,6 +408,7 @@ function ayar(){
   sec($('kagit'),l.map(k=>[k,KAGIT[k][0]]),kagit);kagitSec($('kagit').value);
   const u=w?(t.turler||[]).filter(x=>TUR[x]):[],q=w?(t.kaliteler||[]).filter(x=>KALITE[x]):[];
   sec($('tur'),[['','Otomatik'],...u.map(x=>[x,TUR[x]])],$('tur').value);sec($('kalite'),[['','Otomatik'],...q.map(x=>[x,KALITE[x]])],$('kalite').value);
+  $('kopyaRow').hidden=Ios&&t?.tur==='wifi';  // iPhone'da kopya sayısı yazdırma penceresinden seçilir
   $('turRow').hidden=u.length<2;$('kaliteRow').hidden=q.length<2;
   const kn=w&&!!t.kenarsiz;$('kenarRow').hidden=!kn;if(!kn&&kenarsiz)kenarSec(false);
 }
@@ -808,7 +811,7 @@ async function viaWifi(t){
   let b={bicim:'application/pdf'};
   if(!Ios){say('Yazıcıya bakılıyor…');b=await sor(t.adres);if(b.hata)throw new Error(b.hata)}
   const f=pages[0].ham;
-  Yerel.wBasla(JSON.stringify({ad:pages[0].ad,kopya:copies,sb:mono,cift:duplex&&pages.length>1,en:PW,boy:PH,medya:Ios?'':medya(kagit,b)||'',tur:$('tur').value,kalite:+$('kalite').value||0,kenarsiz}));
+  Yerel.wBasla(JSON.stringify({ad:pages[0].ad,kopya:Ios?1:copies,sb:mono,cift:duplex&&pages.length>1,en:PW,boy:PH,medya:Ios?'':medya(kagit,b)||'',tur:$('tur').value,kalite:+$('kalite').value||0,kenarsiz}));
   if(b.bicim==='application/pdf'&&f&&f.of===pages.length&&pages.every((p,i)=>p.ham?.file===f.file&&p.ham.no===i+1)){await push(f.file);Yerel.wBitir('pdf')}
   else{
     if(pages.length>60)throw new Error('WiFi yazıcıya bir seferde en fazla 60 sayfa gider. "Sayfa seç" ile böl.');

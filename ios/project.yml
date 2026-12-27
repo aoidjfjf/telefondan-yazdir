@@ -1,0 +1,55 @@
+name: Yazdir
+options: { bundleIdPrefix: com.telefondanyazdir, deploymentTarget: { iOS: "15.0" }, createIntermediateGroups: true }
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: "$(TAKIM)"
+targets:
+  Yazdir:
+    type: application
+    platform: iOS
+    sources:
+      - Kaynak
+      - { path: uretilen/www, type: folder, buildPhase: resources }
+      - { path: uretilen/Assets.xcassets }
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.telefondanyazdir.app
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: uretilen/Info.plist
+      properties:
+        CFBundleDisplayName: Yazdır
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        CFBundleDevelopmentRegion: tr
+        CFBundleLocalizations: [tr]
+        UILaunchScreen: { UIColorName: Zemin }
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        "UISupportedInterfaceOrientations~ipad": [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: false, UISceneConfigurations: {} }
+        NSCameraUsageDescription: "Belge taramak, fotoğraf çekmek ve bilgisayardaki kare kodu okutmak için kullanılır."
+        NSLocalNetworkUsageDescription: "Dosyanı aynı WiFi'daki yazıcıya ya da kendi bilgisayarına yollamak için kullanılır."
+        NSAppTransportSecurity: { NSAllowsLocalNetworking: true, NSAllowsArbitraryLoadsInWebContent: true }
+        ITSAppUsesNonExemptEncryption: false
+        LSSupportsOpeningDocumentsInPlace: false
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Belge ve fotoğraf
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [com.adobe.pdf, public.image, public.plain-text, public.comma-separated-values-text, org.openxmlformats.wordprocessingml.document, org.openxmlformats.spreadsheetml.sheet, com.microsoft.excel.xls, com.microsoft.word.doc]
+  YazdirTest:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Testler]
+    dependencies: [{ target: Yazdir }]
+    settings: { base: { GENERATE_INFOPLIST_FILE: YES } }
+schemes:
+  Yazdir:
+    build: { targets: { Yazdir: all, YazdirTest: [test] } }
+    test: { targets: [YazdirTest] }
+    archive: { config: Release }
