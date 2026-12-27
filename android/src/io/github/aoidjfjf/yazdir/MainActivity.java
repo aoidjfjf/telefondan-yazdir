@@ -9,8 +9,12 @@ import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.net.Uri;
+import android.net.nsd.NsdManager;
+import android.net.nsd.NsdServiceInfo;
 import android.os.Bundle;
 import android.provider.OpenableColumns;
 import android.util.Base64;
@@ -28,6 +32,9 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.Inet4Address;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -77,10 +84,11 @@ public final class MainActivity extends Activity {
             @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
                 if (secici != null) secici.onReceiveValue(null);
                 secici = cb;
-                boolean cok = p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE;
-                Intent i = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType(cok ? "*/*" : "image/*");
-                if (cok) i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true).putExtra(Intent.EXTRA_MIME_TYPES, new String[] {
-                    "image/*", "application/pdf", "application/msword", "application/rtf", "text/rtf", "application/vnd.oasis.opendocument.text",
+                boolean cok = p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE, foto = false, belge = false;
+                for (String t : p.getAcceptTypes()) { if (t.startsWith("image/")) foto = true; else if (!t.isEmpty()) belge = true; }
+                Intent i = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType(belge ? "*/*" : "image/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, cok);
+                if (belge) i.putExtra(Intent.EXTRA_MIME_TYPES, new String[] {
+                    foto ? "image/*" : "application/pdf", "application/pdf", "application/msword", "application/rtf", "text/rtf", "application/vnd.oasis.opendocument.text",
                     "application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
                 try { startActivityForResult(i, 1); }
                 catch (ActivityNotFoundException e) { secici = null; return false; }
@@ -97,6 +105,13 @@ public final class MainActivity extends Activity {
         if (b == null) al(getIntent());
         web.loadUrl(KOK);
     }
+
+    @SuppressWarnings("deprecation")
+    @Override public void onBackPressed() {
+        web.evaluateJavascript("window.geri?geri():false", v -> { if (!"true".equals(v)) finish(); });
+    }
+
+    @Override protected void onPause() { super.onPause(); araDur(); }
 
     @Override public void onRequestPermissionsResult(int k, String[] p, int[] s) {
         if (k != 2 || kamera == null) return;
@@ -183,7 +198,123 @@ public final class MainActivity extends Activity {
         runOnUiThread(() -> web.evaluateJavascript("window.yerelOlay&&yerelOlay(" + JSONObject.quote(tur) + "," + JSONObject.quote(mesaj) + ")", null));
     }
 
+    private void js(String f, Object... a) {
+        StringBuilder b = new StringBuilder("window." + f + "&&" + f + "(");
+        for (int i = 0; i < a.length; i++) b.append(i > 0 ? "," : "").append(a[i] instanceof String ? JSONObject.quote((String) a[i]) : a[i]);
+        runOnUiThread(() -> web.evaluateJavascript(b + ")", null));
+    }
+
+    /* ---------- WiFi yazıcı arama: yazıcılar kendini _ipp._tcp adıyla duyurur ---------- */
+
+    private NsdManager.DiscoveryListener arama;
+    private final ArrayDeque<NsdServiceInfo> bakilacak = new ArrayDeque<>();
+    private boolean bakiliyor;
+
+    private NsdManager nsd() { return (NsdManager) getSystemService(NSD_SERVICE); }
+
+    private void ara() {
+        araDur();
+        arama = new NsdManager.DiscoveryListener() {
+            @Override public void onServiceFound(NsdServiceInfo s) { runOnUiThread(() -> { if (arama == this) { bakilacak.add(s); siradaki(); } }); }
+            @Override public void onServiceLost(NsdServiceInfo s) { }
+            @Override public void onDiscoveryStarted(String t) { }
+            @Override public void onDiscoveryStopped(String t) { }
+            @Override public void onStartDiscoveryFailed(String t, int k) { Log.w("Yazdir", "arama başlamadı " + k); runOnUiThread(() -> { if (arama == this) arama = null; }); }
+            @Override public void onStopDiscoveryFailed(String t, int k) { }
+        };
+        nsd().discoverServices("_ipp._tcp", NsdManager.PROTOCOL_DNS_SD, arama);
+    }
+
+    private void araDur() {
+        if (arama == null) return;
+        try { nsd().stopServiceDiscovery(arama); } catch (IllegalArgumentException e) { /* zaten durmuş */ }
+        arama = null;
+        bakilacak.clear();
+    }
+
+    /** Android aynı anda tek adres çözebildiği için sırayla gider. */
+    @SuppressWarnings("deprecation")
+    private void siradaki() {
+        if (bakiliyor || bakilacak.isEmpty()) return;
+        bakiliyor = true;
+        nsd().resolveService(bakilacak.poll(), new NsdManager.ResolveListener() {
+            @Override public void onResolveFailed(NsdServiceInfo s, int k) { devam(); }
+            @Override public void onServiceResolved(NsdServiceInfo s) {
+                byte[] rp = s.getAttributes().get("rp");
+                String yol = rp == null ? "ipp/print" : new String(rp, StandardCharsets.UTF_8);
+                if (s.getHost() instanceof Inet4Address && yol.matches("[A-Za-z0-9._~/%-]{0,120}")) {
+                    try {
+                        JSONObject o = new JSONObject().put("ad", s.getServiceName()).put("adres", "ipp://" + s.getHost().getHostAddress() + ":" + s.getPort() + "/" + yol);
+                        js("yaziciBulundu", o);
+                    } catch (JSONException e) { throw new IllegalStateException(e); }
+                }
+                devam();
+            }
+            private void devam() { runOnUiThread(() -> { bakiliyor = false; siradaki(); }); }
+        });
+    }
+
+    private static Ipp.Sayfa ac(byte[] j, int en, int boy) throws IOException {
+        Bitmap b = BitmapFactory.decodeByteArray(j, 0, j.length);
+        if (b == null) throw new IOException("resim");
+        Bitmap k = b.getWidth() == en && b.getHeight() == boy ? b : Bitmap.createScaledBitmap(b, en, boy, true);
+        int[] p = new int[en];
+        return (y, r) -> {
+            k.getPixels(p, 0, en, 0, y, en, 1);
+            for (int x = 0, i = 0; x < en; x++) { r[i++] = (byte) (p[x] >> 16); r[i++] = (byte) (p[x] >> 8); r[i++] = (byte) p[x]; }
+        };
+    }
+
+    private static final Pattern YAZICI = Pattern.compile("ipp://(?:\\d{1,3}\\.){3}\\d{1,3}:\\d{1,5}/[A-Za-z0-9._~/%-]{0,120}");
+
     private final class Kopru {
+        private Ipp.Is is;
+
+        @JavascriptInterface public void yaziciAra() { runOnUiThread(MainActivity.this::ara); }
+        @JavascriptInterface public void yaziciAraDur() { runOnUiThread(MainActivity.this::araDur); }
+
+        @JavascriptInterface public void yaziciSor(String a) {
+            new Thread(() -> {
+                JSONObject o = new JSONObject();
+                try {
+                    try {
+                        if (!YAZICI.matcher(a).matches()) throw new Ipp.Hata("Yazıcının adresi hatalı.");
+                        Ipp.Cevap c = new Ipp(a, null).sor();
+                        o.put("ad", c.ilk("printer-make-and-model", c.ilk("printer-info", ""))).put("renk", !c.ilk("color-supported", "true").equals("false"))
+                            .put("cift", c.hepsi("sides-supported").contains("two-sided-long-edge")).put("bicim", Ipp.bicim(c));
+                    } catch (Ipp.Hata e) {
+                        o.put("hata", e.getMessage());
+                    } catch (IOException e) {
+                        o.put("hata", "Yazıcıya ulaşılamadı. Açık mı, telefonla aynı WiFi'da mı bak.");
+                    }
+                } catch (JSONException e) { throw new IllegalStateException(e); }
+                js("yaziciBilgi", a, o);
+            }).start();
+        }
+
+        @JavascriptInterface public void wBasla(String j) throws JSONException {
+            JSONObject o = new JSONObject(j);
+            is = new Ipp.Is();
+            is.ad = o.getString("ad"); is.kopya = Math.max(1, Math.min(50, o.getInt("kopya"))); is.sb = o.getBoolean("sb"); is.cift = o.getBoolean("cift");
+            veri = new ByteArrayOutputStream();
+        }
+
+        @JavascriptInterface public void wBitir(String tur) {
+            if (tur.equals("pdf")) is.pdf = veri.toByteArray(); else is.sayfalar.add(veri.toByteArray());
+            veri = new ByteArrayOutputStream();
+        }
+
+        @JavascriptInterface public void wGonder(String a) {
+            Ipp.Is i = is;
+            is = null; veri = null;
+            if (!YAZICI.matcher(a).matches()) { olay("hata", "Yazıcının adresi hatalı."); return; }
+            runOnUiThread(() -> web.setKeepScreenOn(true));
+            new Thread(() -> {
+                new Ipp(a, MainActivity.this::olay).yazdir(i, MainActivity::ac);
+                runOnUiThread(() -> web.setKeepScreenOn(false));
+            }).start();
+        }
+
         private String id;
         private ByteArrayOutputStream veri;
 

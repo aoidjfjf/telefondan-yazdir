@@ -18,7 +18,7 @@ with sync_playwright() as pw:
     # kare kodu paneldeki resimden okut
     from urllib.request import urlopen
     open('qr.png', 'wb').write(urlopen('http://localhost:8631/pc/qr.png').read())
-    p.set_input_files('#qrFile', 'qr.png'); p.wait_for_selector('#pick:visible', timeout=20000); print('KOD OKUNDU')
+    p.set_input_files('#qrFile', 'qr.png'); p.wait_for_selector('#home:visible', timeout=20000); print('KOD OKUNDU')
     def bas(ad, fs, sb):
         p.set_input_files('#file', fs); p.wait_for_selector('#edit:visible'); p.wait_for_selector('#go:enabled')
         if sb: p.click('[data-v=sb]')
@@ -28,6 +28,6 @@ with sync_playwright() as pw:
             if '✓' in m or 'bad' in (p.get_attribute('#msg', 'class') or ''): break
         print('SONUC', ad, m, 'HATALAR', err, flush=True); assert m.startswith('Yazıcıya gönderildi'), m
     bas('ip2', ['foto.jpg'], False)
-    p.reload(); p.wait_for_selector('#pick:visible')
+    p.reload(); p.wait_for_selector('#home:visible')
     bas('ip3', ['b.pdf', 'foto.jpg'], True)
     print('HATALAR', err)

@@ -27,7 +27,7 @@ import (
 
 const (
 	appName   = "Telefondan Yazdır"
-	version   = "0.2.1"
+	version   = "0.3.0"
 	basePort  = 8631
 	maxUpload = 200 << 20
 )
@@ -62,6 +62,7 @@ type Options struct {
 	Copies int
 	Mono   bool
 	Pages  string
+	Duplex bool
 	Exact  bool // sayfayı ölçeklemeden, verilen santimlerle bas
 }
 
@@ -296,6 +297,7 @@ type jobHeader struct {
 	Name   string `json:"ad"`
 	Copies int    `json:"kopya"`
 	Mono   bool   `json:"sb"`
+	Duplex bool   `json:"cift"`
 	Parts  []struct {
 		// ham: dosyanın kendisi
 		Name  string `json:"ad"`
@@ -379,7 +381,7 @@ func (j *Job) addParts(h jobHeader, data []byte) error {
 		data = data[n:]
 		return b, nil
 	}
-	base := Options{Copies: min(max(h.Copies, 1), 50), Mono: h.Mono}
+	base := Options{Copies: min(max(h.Copies, 1), 50), Mono: h.Mono, Duplex: h.Duplex}
 	write := func(ext string, b []byte, opt Options) error {
 		p := filepath.Join(j.dir, fmt.Sprintf("%d%s", len(j.parts), ext))
 		j.parts = append(j.parts, part{p, opt})

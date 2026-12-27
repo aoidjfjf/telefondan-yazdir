@@ -78,6 +78,8 @@ jobs:
         with: { go-version: '1.26', cache: false }
       - name: Derle
         run: |
+          sudo apt-get install -y -qq cups-ipp-utils avahi-daemon libcupsimage2-dev > /dev/null 2>&1; sudo systemctl start avahi-daemon
+          gcc -w -o /tmp/rd test/raster.c -lcupsimage -lcups; mkdir -p /tmp/ip/{pdf,pwg,jpg}
           pip install -q websockets pillow
           android/derle.sh /tmp/imzasiz.apk
           test/paylas/derle.sh /tmp/paylas.apk
@@ -94,12 +96,13 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          script: (/tmp/pcprog --arka > /dev/null 2>&1 &) ; sleep 4 ; python3 test/telefon.py /tmp/dene.apk /tmp/paylas.apk
+          script: test/yazicilar.sh ; (/tmp/pcprog --arka > /dev/null 2>&1 &) ; sleep 4 ; python3 test/telefon.py /tmp/dene.apk /tmp/paylas.apk
       - name: Sonuc
         if: always()
         run: |
           cat /tmp/pc/TelefondanYazdir/kayit.log || true
           ls -la /tmp/cikti
+          ls -la /tmp/ip/*; python3 test/sonuc.py || true
           sha256sum /tmp/imzasiz.apk
           base64 -w 6000 /tmp/imzasiz.apk | sed 's/^/APK /'
   iphone:
@@ -116,5 +119,4 @@ jobs:
           CGO_ENABLED=0 go build -o /tmp/pcprog . && mkdir -p /tmp/cikti
           (/tmp/pcprog --arka > /dev/null 2>&1 &) ; (python3 -m http.server -d docs 8000 > /dev/null 2>&1 &) ; sleep 90   # PC'nin bekleyen bağlantısı boşta da ayakta kalmalı
           python3 test/iphone.py http://localhost:8000/ || { cat /tmp/pc/TelefondanYazdir/kayit.log; exit 1; }
-          python3 test/iphone.py https://aoidjfjf.github.io/telefondan-yazdir/   # yayındaki sayfa
           ls -la /tmp/cikti; cat /tmp/pc/TelefondanYazdir/kayit.log

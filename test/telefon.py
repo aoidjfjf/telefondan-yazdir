@@ -31,15 +31,22 @@ async def main():
                     if 'exceptionDetails' in r['result']: raise Exception(r['result']['exceptionDetails'])
                     return r['result']['result'].get('value')
         print('sürüm', await js('navigator.userAgent')); time.sleep(3); shot('esles')
+        # WiFi yazıcı duyurusu: ikinci uygulama aynı cihazda kendini yazıcı diye tanıtır
+        adb('install', '-r', sys.argv[2]); adb('shell', 'am', 'start', '-W', '-n', 'dene.paylas/.Duyur'); time.sleep(4)
+        adb('shell', 'am', 'start', '-n', PKG + '/.MainActivity'); time.sleep(2)
+        await js("$('pcard').click()"); time.sleep(9); print('BULUNAN', await js("$('dlg').innerText.replace(/\\n+/g,' | ')")); shot('yazici'); await js("shut()")
         adb('shell', 'pm', 'grant', PKG, 'android.permission.CAMERA')
-        await js("$('scan').click()"); time.sleep(6)
-        print('KAMERA', await js("[$('cam').hidden,$('video').videoWidth,typeof jsQR,$('pairMsg').textContent]")); shot('kamera'); await js("$('camNo').click()")
+        await js("$('tiles').querySelector('[data-t=tara]').click()"); time.sleep(7)
+        print('KAMERA', await js("[$('cam').hidden,$('video').videoWidth,$('video').videoHeight,!!window.ImageCapture]"))
+        await js("$('shot').click()"); time.sleep(7); shot('tara'); print('CEKIM', await js("[$('quad').hidden,$('qimg').width,$('msg').textContent]"))
+        await js("$('qok').click()"); time.sleep(5); await js("$('camOk').click()"); time.sleep(1); shot('taranan'); print('TARANAN', await js("[pages.length,pages[0]?.ad]"))
+        await js("window.confirm=()=>true;geri()")
         await js("window.SAY=[];{const s=say;say=(t,b)=>{SAY.push(t);s(t,b)}}")
         ekle = """(async()=>{const c=document.createElement('canvas');c.width=2400;c.height=3000;const x=c.getContext('2d');
           for(let i=0;i<9000;i++){x.fillStyle=`hsl(${Math.random()*360} 80% 60%)`;x.fillRect(Math.random()*2400,Math.random()*3000,90,90)}
           const f=new File([await toBlob(c)],'foto.jpg',{type:'image/jpeg'});await addFiles([f]);resize(sel,120)})()"""
         async def bas(ad, ip):
-            assert await js(f"gotQR('http://{ip}:8631/#{cfg['key']}.{cfg['secret']}')")
+            if ip: assert await js(f"gotQR('http://{ip}:8631/#{cfg['key']}.{cfg['secret']}')")
             await js('SAY.length=0'); await js(ekle)
             if ad == 'wifi': time.sleep(4); shot('duzen')
             await js("$('go').onclick()")
@@ -47,8 +54,13 @@ async def main():
             assert s[-1].startswith('Yazıcıya gönderildi'), s
         await bas('wifi', '10.0.2.2'); shot('bitti')
         await bas('internet', '10.0.2.99')
+        for ad, kapi in (('wifi-pwg', 8502), ('wifi-pdf', 8501), ('wifi-jpg', 8503)):
+            await js("$('pcard').click()")
+            await js(f"(()=>{{const f=$('dlg').querySelector('form');f.querySelector('input').value='10.0.2.2:{kapi}';f.requestSubmit()}})()"); time.sleep(4)
+            print('SECILEN', await js("[target()?.adres,target()?.ad,$('dim').hidden]")); await bas(ad, '')
+        shot('son'); await js("kv.set('secili','pc')")
         # Başka uygulamadan Paylaş ile gelen PDF
-        adb('install', '-r', sys.argv[2]); adb('shell', 'am', 'start', '-n', 'dene.paylas/.Paylas')
+        adb('shell', 'am', 'start', '-n', 'dene.paylas/.Paylas')
         time.sleep(8); print('PAYLAS', await js("[pages.length,pages[0]?.ad,$('msg').textContent]")); shot('paylas')
         assert await js('pages.length') == 2
         await js("$('go').onclick()"); print('PAYLAS BASILDI', await js("$('msg').textContent"))

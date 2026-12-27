@@ -24,8 +24,28 @@ button,input{font:inherit;color:inherit}
 button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:10px;min-height:44px;padding:8px 14px}
 button:disabled{opacity:.4}
 button:focus-visible,input:focus-visible{outline:3px solid var(--main);outline-offset:2px}
-.pick{display:block;width:100%;padding:44px 16px;border:2px dashed var(--main);border-radius:14px;background:var(--tint);font-weight:600;font-size:19px}
-.pick small{display:block;font-weight:400;font-size:15px;color:var(--soft);margin-top:4px}
+.card{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 14px;border-radius:14px;margin:14px 0 18px}
+.card b{display:block;overflow-wrap:anywhere}.card small{color:var(--soft);font-size:14px}
+.card>span:nth-child(2){flex:1;min-width:0}
+svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+.ic{display:grid;place-items:center;width:46px;height:46px;border-radius:12px;background:var(--tint);color:var(--main);flex:none}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:16px;border-radius:16px;min-height:132px}
+.tile b{font-size:18px;margin-top:10px}.tile small{color:var(--soft);font-size:14px;line-height:1.3}
+h2{font-size:16px;margin:26px 0 4px;display:flex;justify-content:space-between;align-items:baseline}
+.hist{list-style:none;margin:0;padding:0}
+.hist li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.hist span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hist small{color:var(--soft);white-space:nowrap}
+.head{display:flex;align-items:center;gap:6px;margin:-4px 0 10px -10px}
+.head button{border:0;background:none;min-width:44px;padding:6px 10px;display:flex;align-items:center;gap:4px}
+.head b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dim{position:fixed;inset:0;background:#0008;z-index:4;display:flex;align-items:flex-end;justify-content:center}
+.dlg{background:var(--bg);width:100%;max-width:540px;max-height:86vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px 16px calc(20px + env(safe-area-inset-bottom))}
+.dlg h2{margin:0 0 6px;font-size:20px}.dlg h2 button{border:0;background:none;min-height:0;padding:4px 8px;font-size:16px;color:var(--main)}
+.dlg .card{margin:8px 0}.dlg .card.on{border-color:var(--main);border-width:2px}
+.dlg p{color:var(--soft);margin:8px 0}
+.dlg form{display:flex;gap:8px;margin-top:8px}.dlg input{flex:1;min-width:0;height:48px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.x{border:0;background:none;color:var(--soft);min-width:44px}
 .nav{display:flex;align-items:center;gap:8px;margin-bottom:10px}
 .nav output{flex:1;text-align:center;font-weight:600}
 .nav output,.nav button{white-space:nowrap}
@@ -68,6 +88,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--main);outline-o
 .over{position:fixed;inset:0;background:#0b0f0e;color:#fff;z-index:5;display:flex;flex-direction:column;padding:calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom))}
 .over .area{flex:1;min-height:0;display:grid;place-items:center;padding:16px;touch-action:none}
 .over .bar{display:flex;gap:10px}.over .bar button{flex:1;background:#1d2724;color:#fff;border-color:#3b4a45}
+.over .bar [aria-pressed=true]{border-color:#6fcab4;color:#6fcab4}
 .over .bar .go{background:#6fcab4;color:#06241d}
 #cbox{position:relative;overflow:visible}
 #cbox canvas{width:100%;height:100%;display:block;pointer-events:none}
@@ -77,11 +98,20 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--main);outline-o
 #crect i::after{content:"";position:absolute;inset:13px;background:#fff;border-radius:50%}
 #crect i[data-c="00"]{left:0;top:0}#crect i[data-c="10"]{left:100%;top:0}#crect i[data-c="01"]{left:0;top:100%}#crect i[data-c="11"]{left:100%;top:100%}
 #cam video{max-width:100%;max-height:100%;border-radius:12px}
+#cam .area{padding:4px}
+#shot{flex:none!important;width:72px;height:72px;border-radius:50%;background:#fff!important;border:5px solid #6fcab4!important}
+#cam .bar{align-items:center;justify-content:space-between}
+#qbox{position:relative}#qbox canvas{width:100%;height:100%;display:block}
+#qbox svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;stroke:#6fcab4;fill:#6fcab433;stroke-width:3;vector-effect:non-scaling-stroke}
+#qbox i{position:absolute;width:52px;height:52px;margin:-26px;touch-action:none}
+#qbox i::after{content:"";position:absolute;inset:15px;background:#fff;border:3px solid #6fcab4;border-radius:50%}
+.over p{margin:0 0 6px;text-align:center}
 </style>
 </head>
 <body>
 <main>
   <section id="pair" hidden>
+    <div class="head" id="pairBack" hidden><button><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg>Geri</button></div>
     <h1>Bilgisayarla eşleştir</h1>
     <div id="pairApp" hidden>
       <p id="addHome" hidden><b>Önce ana ekrana ekle:</b> Aşağıdaki adres çubuğunun solundaki üç çizgiye (≡) ya da sağındaki üç noktaya (…) bas, "Paylaş" de, sonra "Ana Ekrana Ekle" de. Sonra ana ekrandaki Yazdır simgesinden aç ve orada eşleştir.</p>
@@ -97,10 +127,19 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--main);outline-o
   </section>
 
   <section id="app" hidden>
-    <h1>Yazdır</h1>
-    <p class="sub"><span id="printer"></span> <button class="link" id="unpair" hidden>Değiştir</button></p>
-    <button class="pick" id="pick">Dosya seç<small>Fotoğraf, PDF ya da Word</small></button>
+    <div id="home">
+      <h1>Yazdır</h1>
+      <button class="card" id="pcard"><span class="ic"><svg viewBox="0 0 24 24"><path d="M7 8V3h10v5M7 17H4v-7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v7h-3M7 14h10v7H7z"/></svg></span><span><b id="printer"></b><small id="psub"></small></span><svg viewBox="0 0 24 24" id="pchev"><path d="m9 6 6 6-6 6"/></svg></button>
+      <div class="tiles" id="tiles">
+        <button class="tile" data-t="foto"><span class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="m4 18 5-5 3 3 4-5 5 6"/></svg></span><b>Fotoğraf</b><small>Galeriden seç</small></button>
+        <button class="tile" data-t="belge"><span class="ic"><svg viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h5"/></svg></span><b>Belge</b><small>PDF ya da Word</small></button>
+        <button class="tile" data-t="tara"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"/></svg></span><b>Belge tara</b><small>Kamerayla çek, düzelt, bas</small></button>
+        <button class="tile" data-t="vesika"><span class="ic"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="10" r="2.8"/><path d="M7.5 18c.6-2.6 2.3-3.8 4.500-3.800s3.900 1.200 4.500 3.800"/></svg></span><b>Vesikalık</b><small>5×6 cm, dört adet</small></button>
+      </div>
+      <div id="histBox" hidden><h2>Son çıktılar <button class="link" id="histClr">Temizle</button></h2><ul class="hist" id="hist"></ul></div>
+    </div>
     <div id="edit" hidden>
+      <div class="head"><button id="back"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg>Geri</button><b id="title"></b><button id="pickPages">Sayfa seç</button></div>
       <div class="nav">
         <button id="prev" aria-label="Önceki sayfa">‹</button><output id="pno" aria-label="Sayfa"></output><button id="next" aria-label="Sonraki sayfa">›</button>
         <button id="land" aria-pressed="false">Yatay</button><button id="delPage">Sayfayı sil</button>
@@ -115,11 +154,14 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--main);outline-o
       <div class="row" id="gridRow" style="margin-top:12px"><span>Sayfada kaç foto</span><div class="step" id="grid"><button data-n="1">1</button><button data-n="2">2</button><button data-n="4">4</button></div></div>
       <div class="row"><span>Kopya</span><div class="step"><button id="minus" aria-label="Azalt">−</button><output id="copies">1</output><button id="plus" aria-label="Artır">+</button></div></div>
       <div class="row"><span>Renk</span><div class="seg" id="color"><button data-v="renkli" aria-pressed="true">Renkli</button><button data-v="sb" aria-pressed="false">Siyah-beyaz</button></div></div>
+      <div class="row" id="dupRow"><span>Kâğıdın iki yüzüne bas</span><div class="seg" id="duplex"><button data-v="0" aria-pressed="true">Hayır</button><button data-v="1" aria-pressed="false">Evet</button></div></div>
     </div>
     <p id="getApp" hidden><a style="color:var(--main)" href="https://github.com/aoidjfjf/telefondan-yazdir/raw/main/indir/Yazdir.apk">Evde değilken de yazdırmak için uygulamayı indir</a></p>
   </section>
   <input type="file" id="file" multiple hidden accept="image/*,application/pdf,.pdf,.doc,.docx,.odt,.rtf">
   <input type="file" id="qrFile" hidden accept="image/*">
+  <input type="file" id="oneFile" hidden accept="image/*">
+  <input type="file" id="capFile" hidden accept="image/*" capture="environment">
 </main>
 <div class="foot" id="foot" hidden><div><p id="msg" role="status"></p><div class="b" id="footBtns"><button id="add">+ Ekle</button><button class="go" id="go">Yazdır</button></div></div></div>
 
@@ -127,7 +169,13 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--main);outline-o
   <div class="area" id="carea"><div id="cbox"><canvas id="cimg"></canvas><div id="cclip"><div id="crect"></div></div><div id="chand" style="position:absolute;inset:0"></div></div></div>
   <div class="bar"><button id="cno">Vazgeç</button><button id="call">Tamamı</button><button id="cok" class="go">Tamam</button></div>
 </div>
-<div class="over" id="cam" hidden><div class="area"><video id="video" playsinline muted></video></div><div class="bar"><button id="camNo">Vazgeç</button></div></div>
+<div class="over" id="cam" hidden><div class="area"><video id="video" playsinline muted></video></div><p id="camTip"></p><div class="bar"><button id="camNo">Vazgeç</button><button id="shot" aria-label="Çek" hidden></button><button id="camOk" hidden></button></div></div>
+<div class="over" id="quad" hidden>
+  <p>Köşeleri kâğıdın köşelerine getir</p>
+  <div class="area" id="qarea"><div id="qbox"><canvas id="qimg"></canvas><svg viewBox="0 0 100 100" preserveAspectRatio="none"><polygon id="qpoly" vector-effect="non-scaling-stroke"/></svg><i></i><i></i><i></i><i></i></div></div>
+  <div class="bar"><button id="qno">Vazgeç</button><button id="qclean" aria-pressed="true">Yazıyı netleştir</button><button id="qok" class="go">Tamam</button></div>
+</div>
+<div class="dim" id="dim" hidden><div class="dlg" id="dlg" role="dialog" aria-modal="true"></div></div>
 
 <script>
 const $=i=>document.getElementById(i);
@@ -136,22 +184,37 @@ const Net=!!document.querySelector('meta[name=yol][content=internet]'),ios=/iPho
 const sir=v=>{try{if(v===undefined)return localStorage.getItem('sir')||'';v?localStorage.setItem('sir',v):localStorage.removeItem('sir');return true}catch{return v===undefined?'':false}};
 const App=window.Yerel||(Net?{eslesik:()=>!!sir(),coz:()=>sir(''),hazir(){},esles(t){const m=/^http:\/\/[\d.]+:\d+\/#[a-z0-9]{8}\.([a-z0-9]{26})$/.exec(t);return!!m&&sir(m[1])}}:null);
 const M=5,PW=210,PH=297;               // milimetre
-let pages=[],cur=0,sel=null,copies=1,mono=false,busy=false,key='',px=1;
+let pages=[],cur=0,sel=null,copies=1,mono=false,duplex=false,busy=false,key='',px=1;
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 function say(t,bad){$('msg').textContent=t;$('msg').className=bad?'bad':''}
 const dims=p=>p.yatay?[PH,PW]:[PW,PH];
 
 /* ---------- eşleşme ---------- */
 const store={get(){try{return localStorage.getItem('kod')||''}catch{return''}},set(v){try{localStorage.setItem('kod',v)}catch{}}};
-function show(ok){$('pair').hidden=ok;$('app').hidden=!ok;$('pairApp').hidden=!App;$('pairForm').hidden=!!App;$('getApp').hidden=!!App;$('unpair').hidden=!App;$('addHome').hidden=!(Net&&ios&&!navigator.standalone);draw()}
+const kv={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const Wifi=!!window.Yerel;              // bilgisayarsız basma sadece Android uygulamasında var
+// Seçili yazıcı: {tur:'pc'} ya da {tur:'wifi',ad,adres,renk,cift}
+function target(){
+  if(!App)return{tur:'pc'};
+  const s=kv.get('secili','pc'),w=Wifi&&kv.get('yazicilar',[]).find(y=>y.adres===s);
+  return w?{tur:'wifi',...w}:App.eslesik()?{tur:'pc'}:null;
+}
+function card(){
+  if(!App)return;
+  const t=target(),b=$('printer');b.className='';
+  b.textContent=!t?'Yazıcı seç':t.tur==='wifi'?t.ad:'Bilgisayardaki yazıcı';
+  $('psub').textContent=!t?(Wifi?"WiFi'lı yazıcı ya da bilgisayar":'Bilgisayarla eşleştir'):t.tur==='wifi'?"WiFi'dan, bilgisayarsız":'Bilgisayar üzerinden, dışarıdan da basar';
+}
+function show(ok){$('pair').hidden=ok;$('app').hidden=!ok;$('pairApp').hidden=!App;$('pairForm').hidden=!!App;$('getApp').hidden=!!App;$('pchev').hidden=!App;$('pairBack').hidden=!Wifi&&!(App&&App.eslesik());$('addHome').hidden=!(Net&&ios&&!navigator.standalone);card();draw()}
+$('pairBack').onclick=()=>show(true);
 async function check(){
   let r;
   try{r=await fetch('/api/durum',{headers:{'X-Kod':key}})}
-  catch{$('printer').textContent='Bilgisayara ulaşılamıyor. PC açık mı, aynı WiFi\'da mısın?';$('printer').className='bad';return 'net'}
+  catch{$('printer').textContent='Bilgisayara ulaşılamıyor. PC açık mı, aynı WiFi\'da mısın?';$('printer').className='bad';$('psub').textContent='';return 'net'}
   const d=await r.json();
   if(!r.ok)return d.error;
   $('printer').className=d.error||d.offline?'bad':'';
-  $('printer').textContent=d.error||d.printer+(d.offline?' (kapalı görünüyor)':'');
+  $('printer').textContent=d.error||d.printer;$('psub').textContent=d.error?'':d.offline?'Kapalı görünüyor':'Hazır';
   return '';
 }
 async function start(k){
@@ -163,7 +226,7 @@ async function start(k){
 }
 $('pairForm').onsubmit=async e=>{e.preventDefault();$('pairMsg').textContent='';$('pairMsg').textContent=await start($('code').value)};
 async function boot(){
-  if(App){const ok=App.eslesik();$('printer').textContent=ok?'Bilgisayarla eşleşti.':'';show(ok);App.hazir();return}
+  if(App){show(Wifi||App.eslesik());App.hazir();return}
   const h=location.hash.slice(1);
   if(h)history.replaceState(null,'','/');
   const k=h||store.get();
@@ -171,17 +234,16 @@ async function boot(){
   $('pairMsg').textContent=await start(k);
 }
 document.addEventListener('visibilitychange',()=>{if(!App&&!document.hidden&&key&&!$('app').hidden)check()});
-$('unpair').onclick=()=>{if(confirm('Başka bir bilgisayarla eşleştirmek ister misin?')){App.coz();show(false)}};
 function gotQR(t){
   if(/^http:\/\/[\d.]+:\d+\/#[a-z0-9]{8}$/.test(t)){$('pairMsg').textContent='Bilgisayardaki program eski sürüm. Önce onu güncelle.';return true}
   if(!App.esles(t))return false;
-  $('pairMsg').textContent='';$('printer').textContent='Bilgisayarla eşleşti.';show(true);return true;
+  $('pairMsg').textContent='';kv.set('secili','pc');show(true);return true;
 }
 let jsqr;
 const loadQR=()=>jsqr||=new Promise((ok,no)=>{const s=document.createElement('script');s.src='lib/jsQR.js';s.onload=ok;s.onerror=()=>{jsqr=null;no(new Error('Okuyucu açılamadı.'))};document.head.append(s)});
 function readQR(src,w,h){const c=document.createElement('canvas');const s=Math.min(1,900/Math.max(w,h));c.width=w*s;c.height=h*s;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(src,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height);return window.jsQR(d.data,c.width,c.height)?.data||''}
 let stream;
-function camOff(){stream?.getTracks().forEach(t=>t.stop());stream=null;$('cam').hidden=true}
+function camOff(){stream?.getTracks().forEach(t=>t.stop());stream=null;$('cam').hidden=true;$('shot').hidden=$('camOk').hidden=true;$('camTip').textContent=''}
 $('camNo').onclick=camOff;
 $('scan').onclick=async()=>{
   $('pairMsg').textContent='';
@@ -245,17 +307,157 @@ async function addFiles(fs){
   busy=false;say(err,true);
   if(pages.length>first)go(first);else draw();
 }
-$('pick').onclick=$('add').onclick=()=>$('file').click();
+const DOC='application/pdf,.pdf,.doc,.docx,.odt,.rtf';
+function pick(t){
+  if(busy)return;say('');
+  if(t==='foto'||t==='belge'){$('file').accept=t==='foto'?'image/*':DOC;$('file').click()}
+  else if(t==='vesika')$('oneFile').click();
+  else if(Wifi)scan();else $('capFile').click();
+}
+$('tiles').onclick=e=>{const b=e.target.closest('[data-t]');if(b)pick(b.dataset.t)};
+$('add').onclick=()=>{const d=pencere('Ne eklensin?'),t=$('tiles').cloneNode(true);t.id='';t.querySelector('[data-t=vesika]').remove();t.onclick=e=>{const b=e.target.closest('[data-t]');if(b){shut();pick(b.dataset.t)}};d.append(t)};
+$('oneFile').onchange=async()=>{const f=[...$('oneFile').files].slice(0,1);$('oneFile').value='';const n=pages.length;await addFiles(f);if(pages.length>n)passport()};
+$('capFile').onchange=async()=>{const f=$('capFile').files[0];$('capFile').value='';if(!f)return;try{const c=await quad(await loadImg(URL.createObjectURL(f)));if(c)await addScan(c)}catch{say('Fotoğraf açılamadı, tekrar dene.',true)}};
+// Vesikalık: 5×6 oranında yüzü kadraja aldırır, sonra dört adet dizer.
+async function passport(){
+  let ok=false;await crop(5/6,()=>ok=true);if(!ok){pages.splice(cur,1);return go(cur)}
+  const p=pages[cur],it=p.items[0];p.yatay=false;p.ad='Vesikalık';Object.assign(it,{w:50,h:60,x:M,y:M});
+  for(let i=1;i<4;i++)p.items.push({...it,el:null,crop:{...it.crop},x:M+(i%3)*52,y:M+(i/3|0)*62});
+  sel=null;draw();
+}
+
+/* ---------- alttan açılan pencere ---------- */
+let onShut=null;
+function pencere(t){
+  shut();$('dlg').replaceChildren();const h=document.createElement('h2'),x=document.createElement('button');x.textContent='Kapat';x.onclick=shut;h.append(t,x);$('dlg').append(h);$('dim').hidden=false;return $('dlg');
+}
+function shut(){$('dim').hidden=true;const f=onShut;onShut=null;f?.()}
+$('dim').onclick=e=>{if(e.target===$('dim'))shut()};
+const el=(n,t,c)=>{const e=document.createElement(n);if(t)e.textContent=t;if(c)e.className=c;return e};
+function row(ad,alt,on,fn,sil){
+  const b=el('button','','card'+(on?' on':'')),t=el('span');b.append($('pcard').firstElementChild.cloneNode(true),t);t.append(el('b',ad),el('small',alt));b.onclick=fn;
+  if(!sil)return b;
+  const d=el('div');d.style.cssText='display:flex;align-items:center';const x=el('button','Sil','x');x.setAttribute('aria-label',ad+' yazıcısını sil');x.onclick=sil;b.style.flex='1';b.style.minWidth=0;d.append(b,x);return d;
+}
+const bilgiBekle={};
+window.yaziciBilgi=(a,b)=>{bilgiBekle[a]?.(b);delete bilgiBekle[a]};
+const sor=a=>new Promise(ok=>{bilgiBekle[a]=ok;Yerel.yaziciSor(a)});
+$('pcard').onclick=()=>{
+  if(!App)return;
+  if(!Wifi)return App.eslesik()?confirm('Başka bir bilgisayarla eşleştirmek ister misin?')&&(App.coz(),show(false)):show(false);
+  const d=pencere('Yazıcı seç'),t=target(),liste=kv.get('yazicilar',[]),bitir=v=>{kv.set('secili',v);shut();card();draw()};
+  if(App.eslesik())d.append(row('Bilgisayardaki yazıcı','Evin dışından da basar',t?.tur==='pc',()=>bitir('pc')));
+  for(const y of liste)d.append(row(y.ad,"WiFi'dan, bilgisayarsız",t?.adres===y.adres,()=>bitir(y.adres),()=>{kv.set('yazicilar',liste.filter(q=>q!==y));$('pcard').onclick();card()}));
+  const m=el('p',"WiFi'daki yazıcılar aranıyor…"),yeni=el('div');d.append(m,yeni);
+  const ekle=async(adres,ad)=>{
+    m.className='';m.textContent=(ad||'Yazıcı')+' kontrol ediliyor…';
+    const b=await sor(adres);
+    if(b.hata){m.className='bad';m.textContent=b.hata;return}
+    if(!b.bicim){m.className='bad';m.textContent='Bu yazıcı bilgisayarsız basmayı desteklemiyor. Bilgisayar yolunu kullan.';return}
+    kv.set('yazicilar',[...kv.get('yazicilar',[]).filter(q=>q.adres!==adres),{ad:ad||b.ad||'WiFi yazıcı',adres,renk:b.renk,cift:b.cift}]);bitir(adres);
+  };
+  const gor=new Set(liste.map(y=>y.adres));
+  window.yaziciBulundu=y=>{if(gor.has(y.adres))return;gor.add(y.adres);m.textContent='Bulunan yazıcılar:';yeni.append(row(y.ad,y.adres.replace(/^ipp:\/\/([^/:]+).*/,'$1'),false,()=>ekle(y.adres,y.ad)))};
+  const z=setTimeout(()=>{if(!yeni.children.length)m.textContent="Yeni yazıcı bulunamadı. Yazıcı açık mı, telefonla aynı WiFi'da mı bak."},9000);
+  onShut=()=>{clearTimeout(z);window.yaziciBulundu=()=>{};Yerel.yaziciAraDur()};
+  Yerel.yaziciAra();
+  const f=el('form'),i=el('input'),b=el('button','Ekle');i.placeholder='Yazıcının IP adresi';i.setAttribute('aria-label','Yazıcının IP adresi');i.inputMode='decimal';f.append(i,b);
+  f.onsubmit=e=>{e.preventDefault();const v=i.value.trim().replace(/,/g,'.');if(!/^(\d{1,3}\.){3}\d{1,3}(:\d{1,5})?$/.test(v)){m.className='bad';m.textContent='IP adresini 192.168.1.20 gibi yaz.';return}ekle('ipp://'+(v.includes(':')?v:v+':631')+'/ipp/print')};
+  d.append(f);
+  const pc=el('button',App.eslesik()?'Başka bilgisayarla eşleştir':"WiFi'sız yazıcı: bilgisayarla eşleştir");pc.style.cssText='width:100%;margin-top:14px';pc.onclick=()=>{shut();show(false)};d.append(pc);
+};
+$('pickPages').onclick=()=>{
+  if(busy)return;
+  const d=pencere('Hangi sayfalar basılsın?'),f=el('form'),i=el('input'),b=el('button','Tamam'),m=el('p',`Toplam ${pages.length} sayfa var. Örnek: 1-3,5`);i.placeholder='1-3,5';i.setAttribute('aria-label','Sayfalar');f.append(i,b);d.append(m,f);
+  f.onsubmit=e=>{e.preventDefault();const q=new Set();
+    for(const a of i.value.replace(/\s/g,'').split(',')){const r=/^(\d+)(?:-(\d+))?$/.exec(a);if(!r||+r[1]<1||+(r[2]||r[1])>pages.length||+(r[2]||r[1])<+r[1]){m.className='bad';m.textContent=`1 ile ${pages.length} arasında, 1-3,5 gibi yaz.`;return}for(let n=+r[1];n<=+(r[2]||r[1]);n++)q.add(n-1)}
+    pages=pages.filter((_,n)=>q.has(n));shut();go(0)};
+};
+// Telefonun geri tuşu; true dönerse uygulama kapanmaz.
+window.geri=()=>{
+  if(busy&&$('cropper').hidden&&$('quad').hidden)return true;
+  for(const[a,b]of[['quad','qno'],['cropper','cno'],['cam','camNo']])if(!$(a).hidden){$(b).click();return true}
+  if(!$('dim').hidden){shut();return true}
+  if(!$('pair').hidden&&!$('pairBack').hidden){show(true);return true}
+  if(pages.length){$('back').click();return true}
+  return false;
+};
+$('back').onclick=()=>{if(busy||!confirm('Hazırladığın sayfalar silinsin mi?'))return;pages=[];sel=null;cur=0;say('');draw()};
+function kaydet(ad){kv.set('son',[{ad,n:pages.length,t:Date.now()},...kv.get('son',[])].slice(0,5))}
+$('histClr').onclick=()=>{kv.set('son',[]);draw()};
+
+/* ---------- belge tarama ---------- */
+async function scan(){
+  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:3840},height:{ideal:2160}}})}
+  catch{say('Kamera açılamadı. Telefonun ayarlarından Yazdır için kamera iznini aç.',true);return draw()}
+  let n=0;const v=$('video'),tr=stream.getVideoTracks()[0];
+  $('cam').hidden=$('shot').hidden=false;$('camTip').textContent='Kâğıdın tamamı görünsün, düz ışıkta çek';v.srcObject=stream;await v.play().catch(()=>{});
+  $('camOk').onclick=()=>{camOff();draw()};
+  $('shot').onclick=async()=>{
+    if($('shot').disabled||!v.videoWidth)return;$('shot').disabled=true;
+    try{
+      let src;
+      try{if(!window.ImageCapture)throw 0;src=await Promise.race([new ImageCapture(tr).takePhoto(),new Promise((_,no)=>setTimeout(no,5000))]);src=await loadImg(URL.createObjectURL(src))}
+      catch{const[c,x]=canvas(v.videoWidth,v.videoHeight);x.drawImage(v,0,0);src=c}
+      const c=await quad(src);if(c){await addScan(c);n++;$('camOk').hidden=false;$('camOk').textContent=`Bitti (${n})`}
+    }catch(e){say(e.message||'Çekilemedi, tekrar dene.',true)}
+    $('shot').disabled=false;
+  };
+}
+async function addScan(c){const it=await setSrc({},await toBlob(c)),p={items:[it],yatay:it.nw>it.nh,ad:'Taranan belge'},[W,H]=dims(p);fit(it,0,0,W,H);pages.push(p);go(pages.length-1)}
+async function quad(src){
+  const sw=src.naturalWidth||src.width,sh=src.naturalHeight||src.height,k=Math.min(1,2600/Math.max(sw,sh)),[full,x]=canvas(sw*k,sh*k);x.drawImage(src,0,0,full.width,full.height);
+  $('quad').hidden=false;const a=$('qarea'),s=Math.min((a.clientWidth-52)/full.width,(a.clientHeight-52)/full.height),q=$('qimg');
+  $('qbox').style.cssText=`width:${full.width*s}px;height:${full.height*s}px`;q.width=full.width*Math.min(1,s*2);q.height=full.height*Math.min(1,s*2);q.getContext('2d').drawImage(full,0,0,q.width,q.height);
+  const c=[[.08,.08],[.92,.08],[.92,.92],[.08,.92]],h=[...$('qbox').querySelectorAll('i')];
+  const ciz=()=>{h.forEach((e,i)=>{e.style.left=c[i][0]*100+'%';e.style.top=c[i][1]*100+'%'});$('qpoly').setAttribute('points',c.map(p=>p[0]*100+','+p[1]*100).join(' '))};ciz();
+  h.forEach((e,i)=>{e.onpointerdown=v=>{e.setPointerCapture(v.pointerId);e.d=[v.clientX,v.clientY,...c[i]]};e.onpointermove=v=>{if(!e.d)return;const r=$('qbox').getBoundingClientRect();c[i]=[clamp(e.d[2]+(v.clientX-e.d[0])/r.width,0,1),clamp(e.d[3]+(v.clientY-e.d[1])/r.height,0,1)];ciz()};e.onpointerup=e.onpointercancel=()=>e.d=null});
+  let temiz=$('qclean').getAttribute('aria-pressed')==='true';$('qclean').onclick=()=>$('qclean').setAttribute('aria-pressed',temiz=!temiz);
+  const ok=await new Promise(r=>{$('qok').onclick=()=>r(true);$('qno').onclick=()=>r(false)});
+  if(ok){$('qok').textContent='Düzeltiliyor…';await new Promise(r=>setTimeout(r,30))}
+  try{return ok?warp(full,c.map(p=>[p[0]*full.width,p[1]*full.height]),temiz):null}finally{$('quad').hidden=true;$('qok').textContent='Tamam'}
+}
+// Dört köşesi verilen kâğıdı düz dikdörtgene açar.
+function warp(src,c,temiz){
+  const d=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);let w=Math.max(d(c[0],c[1]),d(c[3],c[2])),h=Math.max(d(c[0],c[3]),d(c[1],c[2]));
+  if(w<20||h<20)throw new Error('Köşeler çok yakın, tekrar dene.');
+  const o=Math.max(w,h)/Math.min(w,h);if(Math.abs(o-1.414)<.16)w>h?h=w/1.414:w=h/1.414;
+  const s=Math.min(1,2400/Math.max(w,h));w=Math.round(w*s);h=Math.round(h*s);
+  // Hedeften kaynağa izdüşüm: 8 bilinmeyenli denklem
+  const m=[];[[0,0],[w,0],[w,h],[0,h]].forEach(([X,Y],i)=>{const[u,v]=c[i];m.push([X,Y,1,0,0,0,-u*X,-u*Y,u],[0,0,0,X,Y,1,-v*X,-v*Y,v])});
+  for(let i=0;i<8;i++){let b=i;for(let j=i;j<8;j++)if(Math.abs(m[j][i])>Math.abs(m[b][i]))b=j;[m[i],m[b]]=[m[b],m[i]];if(Math.abs(m[i][i])<1e-9)throw new Error('Köşeler hatalı, tekrar dene.');
+    for(let j=0;j<8;j++)if(j!==i){const f=m[j][i]/m[i][i];for(let k=i;k<9;k++)m[j][k]-=f*m[i][k]}}
+  const H=m.map((r,i)=>r[8]/r[i]),W=src.width,HH=src.height,S=src.getContext('2d').getImageData(0,0,W,HH).data,[out,x]=canvas(w,h),D=x.createImageData(w,h),T=D.data;
+  for(let Y=0,t=0;Y<h;Y++)for(let X=0;X<w;X++,t+=4){
+    const z=H[6]*X+H[7]*Y+1,u=clamp((H[0]*X+H[1]*Y+H[2])/z,0,W-1.001),v=clamp((H[3]*X+H[4]*Y+H[5])/z,0,HH-1.001),i=u|0,j=v|0,a=u-i,b=v-j,q=(j*W+i)*4,e=q+W*4;
+    for(let k=0;k<3;k++)T[t+k]=(S[q+k]*(1-a)+S[q+4+k]*a)*(1-b)+(S[e+k]*(1-a)+S[e+4+k]*a)*b;T[t+3]=255;
+  }
+  if(temiz)clean(T,w,h);x.putImageData(D,0,0);return out;
+}
+// Gölgeyi siler: her bölgenin kâğıt rengini bulup beyaza çeker, yazıyı koyultur.
+function clean(T,w,h){
+  const B=Math.max(16,Math.round(Math.max(w,h)/40)),gw=Math.ceil(w/B)+1,gh=Math.ceil(h/B)+1;
+  for(let k=0;k<3;k++){
+    let g=new Float32Array(gw*gh);
+    for(let y=0;y<gh;y++)for(let x=0;x<gw;x++){const v=[];for(let j=Math.max(0,(y-.5)*B|0);j<Math.min(h,(y+.5)*B);j+=3)for(let i=Math.max(0,(x-.5)*B|0);i<Math.min(w,(x+.5)*B);i+=3)v.push(T[(j*w+i)*4+k]);v.sort((a,b)=>a-b);g[y*gw+x]=v.length?v[v.length*.85|0]:255}
+    for(let n=0;n<2;n++){const e=new Float32Array(g);for(let y=0;y<gh;y++)for(let x=0;x<gw;x++){let a=0,c=0,mx=0;for(let j=-1;j<2;j++)for(let i=-1;i<2;i++){const Y=y+j,X=x+i;if(Y>=0&&Y<gh&&X>=0&&X<gw){const z=g[Y*gw+X];a+=z;c++;mx=Math.max(mx,z)}}e[y*gw+x]=n?a/c:mx}g=e}
+    for(let y=0;y<h;y++){const v=y/B,j=v|0,b=v-j;for(let x=0;x<w;x++){const u=x/B,i=u|0,a=u-i,p=j*gw+i,z=(g[p]*(1-a)+g[p+1]*a)*(1-b)+(g[p+gw]*(1-a)+g[p+gw+1]*a)*b,t=(y*w+x)*4+k;T[t]=clamp((T[t]/Math.max(40,z)-.2)/.72,0,1)*255}}
+  }
+}
 $('file').onchange=()=>{const f=[...$('file').files];$('file').value='';addFiles(f)};
 window.dosyaGeldi=async l=>{const o=[];for(const d of l){try{const r=await fetch(d.url);if(!r.ok)throw 0;const b=await r.blob();o.push(new File([b],d.ad,{type:d.tur||b.type}))}catch{say('Paylaşılan dosya açılamadı: '+d.ad,true)}}addFiles(o)};
 
 /* ---------- çizim ---------- */
 function go(i){cur=clamp(i,0,Math.max(0,pages.length-1));const p=pages[cur];sel=p&&!p.ham&&p.items.length===1?p.items[0]:null;draw()}
 function place(it){const e=it.el;if(e)Object.assign(e.style,{left:it.x*px+'px',top:it.y*px+'px',width:it.w*px+'px',height:it.h*px+'px'})}
+function hist(){
+  const l=App?kv.get('son',[]):[];$('histBox').hidden=!l.length;
+  $('hist').replaceChildren(...l.map(h=>{const li=el('li');li.append(el('span',h.ad),el('small',h.n+' sayfa, '+new Date(h.t).toLocaleDateString('tr',{day:'numeric',month:'short'})));return li}));
+}
 function draw(){
   const has=pages.length>0,app=!$('app').hidden;
-  $('pick').hidden=has;$('edit').hidden=!has;$('foot').hidden=!app||(!has&&!$('msg').textContent);$('footBtns').hidden=!has;
-  $('go').disabled=$('add').disabled=$('pick').disabled=busy;
+  $('home').hidden=has;$('edit').hidden=!has;if(!has)hist();$('foot').hidden=!app||(!has&&!$('msg').textContent);$('footBtns').hidden=!has;
+  $('go').disabled=$('add').disabled=busy;
   $('go').textContent=pages.length>1?pages.length+' sayfayı yazdır':'Yazdır';
   if(!has||!app)return;
   const p=pages[cur],[W,H]=dims(p),st=$('stage'),sh=$('sheet');
@@ -263,6 +465,7 @@ function draw(){
   sh.style.cssText=`width:${W*px}px;height:${H*px}px;--m:${M*px}px`;sh.className=mono?'sb':'';
   $('pno').textContent=`${cur+1} / ${pages.length}`;$('prev').hidden=$('next').hidden=pages.length<2;$('prev').disabled=cur===0;$('next').disabled=cur===pages.length-1;
   $('land').setAttribute('aria-pressed',!!p.yatay);$('land').disabled=!!p.word||busy;$('delPage').disabled=busy;
+  $('title').textContent=p.ad;$('pickPages').hidden=pages.length<2;const tg=target();$('dupRow').hidden=pages.length<2||!!tg&&tg.tur==='wifi'&&!tg.cift;
   sh.replaceChildren();
   if(p.word){const d=document.createElement('p');d.className='word';d.textContent=p.ad+' — Word dosyasının önizlemesi yok, olduğu gibi basılır.';sh.append(d)}
   for(const it of p.items){
@@ -370,24 +573,29 @@ $('grid').onclick=e=>{
 const setC=n=>{copies=clamp(n,1,50);$('copies').textContent=copies};
 $('minus').onclick=()=>setC(copies-1);$('plus').onclick=()=>setC(copies+1);
 $('color').onclick=e=>{const v=e.target.dataset.v;if(!v)return;mono=v==='sb';for(const b of $('color').children)b.setAttribute('aria-pressed',b.dataset.v===v);draw()};
+const setD=v=>{duplex=v;for(const b of $('duplex').children)b.setAttribute('aria-pressed',(b.dataset.v==='1')===v)};
+$('duplex').onclick=e=>{const v=e.target.dataset.v;if(v)setD(v==='1')};
 
 /* ---------- kırpma ---------- */
 let cr=null;
 const drawCrop=()=>{const s=`left:${cr.x*100}%;top:${cr.y*100}%;width:${cr.w*100}%;height:${cr.h*100}%`;$('crect').style.cssText=s;$('chand').firstChild.style.cssText=s+';border:0;box-shadow:none;position:absolute'};
 {const d=document.createElement('div');d.id='crect';d.innerHTML='<i data-c="00"></i><i data-c="10"></i><i data-c="01"></i><i data-c="11"></i>';$('chand').append(d)}
-$('crop').onclick=()=>work(async it=>{
+let oran=0;                              // sabit oran (piksel en/boy), 0 ise serbest
+const crop=(ratio,done)=>work(async it=>{
   // Önizleme küçük çizilir ki ekran hemen açılsın.
   const im=await loadImg(it.srcUrl),q=it.rot%180!==0,old=it.crop,k=Math.min(1,1400/Math.max(it.sw,it.sh)),b={nw:(q?it.sh:it.sw)*k,nh:(q?it.sw:it.sh)*k};
   const cv=$('cimg'),x=cv.getContext('2d');cv.width=b.nw;cv.height=b.nh;x.translate(b.nw/2,b.nh/2);x.rotate(it.rot*Math.PI/180);x.drawImage(im,-it.sw*k/2,-it.sh*k/2,it.sw*k,it.sh*k);
   $('cropper').hidden=false;
   const a=$('carea'),s=Math.min((a.clientWidth-44)/b.nw,(a.clientHeight-44)/b.nh);$('cbox').style.cssText=`width:${b.nw*s}px;height:${b.nh*s}px`;
-  cr={...old};drawCrop();
-  const ok=await new Promise(r=>{$('cok').onclick=()=>r(true);$('cno').onclick=()=>r(false);$('call').onclick=()=>{cr={x:0,y:0,w:1,h:1};drawCrop()}});
+  oran=ratio?ratio*b.nh/b.nw:0;cr={...old};
+  const ort=()=>{if(!oran)return;const w=Math.min(1,oran),h=w/oran;cr={x:(1-w)/2,y:(1-h)/2,w,h}};ort();drawCrop();
+  const ok=await new Promise(r=>{$('cok').onclick=()=>r(true);$('cno').onclick=()=>r(false);$('call').onclick=()=>{cr={x:0,y:0,w:1,h:1};ort();drawCrop()}});
   $('cropper').hidden=true;
   if(!ok)return;
   const cx=it.x+it.w/2,cy=it.y+it.h/2,w=it.w*cr.w/old.w,h=it.h*cr.h/old.h;
-  Object.assign(it,await bake(it,it.rot,{...cr}),{w,h,x:cx-w/2,y:cy-h/2});it.h=it.w*it.nh/it.nw;keep(it);
+  Object.assign(it,await bake(it,it.rot,{...cr}),{w,h,x:cx-w/2,y:cy-h/2});it.h=it.w*it.nh/it.nw;keep(it);done?.();
 });
+$('crop').onclick=()=>crop();
 let cg=null;
 $('chand').onpointerdown=e=>{const c=e.target.dataset.c;if(cg||(!c&&!e.target.closest('#crect')))return;$('chand').setPointerCapture(e.pointerId);cg={id:e.pointerId,c,x:e.clientX,y:e.clientY,o:{...cr}}};
 $('chand').onpointermove=e=>{
@@ -397,6 +605,11 @@ $('chand').onpointermove=e=>{
   else{
     if(cg.c[0]==='0'){cr.x=clamp(o.x+dx,0,o.x+o.w-m);cr.w=o.x+o.w-cr.x}else cr.w=clamp(o.w+dx,m,1-o.x);
     if(cg.c[1]==='0'){cr.y=clamp(o.y+dy,0,o.y+o.h-m);cr.h=o.y+o.h-cr.y}else cr.h=clamp(o.h+dy,m,1-o.y);
+    if(oran){ // köşenin karşısı sabit kalsın
+      const L=cg.c[0]==='0',U=cg.c[1]==='0',X=L?o.x+o.w:o.x,Y=U?o.y+o.h:o.y;
+      const w=clamp(Math.max(cr.w,cr.h*oran),.08,Math.min(L?X:1-X,(U?Y:1-Y)*oran));
+      cr.w=w;cr.h=w/oran;cr.x=L?X-cr.w:X;cr.y=U?Y-cr.h:Y;
+    }
   }
   drawCrop();
 };
@@ -429,7 +642,7 @@ async function build(){
   }
   const r=crypto.getRandomValues(new Uint8Array(16)),id=[...r].map(v=>'abcdefghijklmnopqrstuvwxyz234567'[v&31]).join('');
   const ad=pages[0].ad+(new Set(pages.map(p=>p.ad)).size>1?' ve diğerleri':'');
-  const h=new TextEncoder().encode(JSON.stringify({id,zaman:Date.now(),ad,kopya:copies,sb:mono,parcalar}));
+  const h=new TextEncoder().encode(JSON.stringify({id,zaman:Date.now(),ad,kopya:copies,sb:mono,cift:duplex&&pages.length>1,parcalar}));
   const n=new Uint8Array(4);new DataView(n.buffer).setUint32(0,h.length);
   return{id,blob:new Blob([n,h,...data])};
 }
@@ -488,25 +701,45 @@ async function viaNet({id,blob}){
     }
   }finally{stop.abort();if(!got)x.abort()}
 }
-// Uygulamada dosyayı telefon tarafındaki kod şifreleyip yollar.
-async function viaApp({id,blob}){
-  App.basla(id);
+// Bilgisayarsız: her sayfa tam A4 resim olur; el değmemiş PDF, yazıcı biliyorsa aynen gider.
+async function viaWifi(t){
+  if(pages.some(p=>p.word))throw new Error("Word dosyası WiFi yazıcıya bilgisayarsız basılamaz. Dosyayı PDF yap ya da bilgisayar yolunu seç.");
+  say('Yazıcıya bakılıyor…');const b=await sor(t.adres);if(b.hata)throw new Error(b.hata);
+  const f=pages[0].ham;
+  Yerel.wBasla(JSON.stringify({ad:pages[0].ad,kopya:copies,sb:mono,cift:duplex&&pages.length>1}));
+  if(b.bicim==='application/pdf'&&f&&f.of===pages.length&&pages.every((p,i)=>p.ham?.file===f.file&&p.ham.no===i+1)){await push(f.file);Yerel.wBitir('pdf')}
+  else{
+    if(pages.length>60)throw new Error('WiFi yazıcıya bir seferde en fazla 60 sayfa gider. "Sayfa seç" ile böl.');
+    for(const[i,p]of pages.entries()){
+      say(`Hazırlanıyor… ${i+1}/${pages.length}`);
+      const k=3508/297,[c,x]=canvas(2480,3508);if(p.yatay){x.translate(2480,0);x.rotate(Math.PI/2)}
+      for(const it of p.items){const im=it.pdf?await renderPdf(it.pdf,p.ham?3508:2400):await loadImg(it.url);x.drawImage(im,it.x*k,it.y*k,it.w*k,it.h*k)}
+      if(mono){x.setTransform(1,0,0,1,0,0);gray(c,x)}
+      await push(await toBlob(c,.9));Yerel.wBitir('jpeg');c.width=c.height=0;
+    }
+  }
+  return olay(()=>Yerel.wGonder(t.adres));
+}
+async function push(blob){
   for(let i=0;i<blob.size;i+=393216){
     const u=await new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(f.result);f.onerror=no;f.readAsDataURL(blob.slice(i,i+393216))});
     App.ekle(u.slice(u.indexOf(',')+1));
   }
-  return new Promise((ok,no)=>{
-    window.yerelOlay=(t,m)=>{if(t==='tamam')ok('Yazıcıya gönderildi ✓');else if(t==='beklemede')ok(m);else if(t==='hata')no(new Error(m));else say(m)};
-    App.gonder();
-  });
 }
+const olay=fn=>new Promise((ok,no)=>{
+  window.yerelOlay=(t,m)=>{if(t==='tamam')ok('Yazıcıya gönderildi ✓');else if(t==='beklemede')ok(m);else if(t==='hata')no(new Error(m));else say(m)};fn();
+});
+// Uygulamada dosyayı telefon tarafındaki kod şifreleyip yollar.
+async function viaApp({id,blob}){App.basla(id);await push(blob);return olay(()=>App.gonder())}
 $('go').onclick=async()=>{
   if(busy||!pages.length)return;
+  const t=target();if(!t){if(Wifi)$('pcard').onclick();else show(false);return}
   busy=true;draw();say('Hazırlanıyor…');
   try{
-    const j=await build();let m='Yazıcıya gönderildi ✓';
-    if(App)m=await(Net?viaNet:viaApp)(j);else{await viaHttp(j.blob);await follow(j.id)}
-    pages=[];sel=null;cur=0;setC(1);say(m);
+    let m='Yazıcıya gönderildi ✓';
+    if(t.tur==='wifi')m=await viaWifi(t);
+    else{const j=await build();if(App)m=await(Net?viaNet:viaApp)(j);else{await viaHttp(j.blob);await follow(j.id)}}
+    if(App)kaydet(pages[0].ad);pages=[];sel=null;cur=0;setC(1);setD(false);say(m);
   }catch(e){say(e.message||'Olmadı, tekrar dene.',true)}
   busy=false;draw();
 };

@@ -114,6 +114,9 @@ func printPDF(dir, pdf, printer string, o Options) error {
 		scale = "noscale"
 	}
 	set = append(set, fmt.Sprintf("%dx", o.Copies), color, scale, "paper=A4")
+	if o.Duplex {
+		set = append(set, "duplexlong")
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 	out, err := hidden(ctx, exe, "-print-to", printer, "-print-settings", strings.Join(set, ","), "-silent", pdf).CombinedOutput()
