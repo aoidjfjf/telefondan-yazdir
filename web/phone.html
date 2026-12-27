@@ -337,7 +337,9 @@ async function toPdf(f){
     const kn=[b.paddingTop,b.paddingRight,b.paddingBottom,b.paddingLeft].map(v=>clamp(mm(v)||20,5,60)),yatay=mm(b.width)>mm(b.minHeight||b.height)&&mm(b.minHeight||b.height)>0;
     for(const x of q)x.style.cssText='';
     k.querySelectorAll('script,iframe,object,embed,link').forEach(x=>x.remove());
-    return htmlPdf(govde('',st.innerHTML+`<style>section.docx{box-shadow:none!important;margin:0!important;padding:0!important;width:auto!important;min-height:0!important;display:block!important}section.docx+section.docx{break-before:page}img{max-width:100%}</style>`+k.innerHTML),f.name,yatay,kn);
+    // iPhone 1 pikselden ince çizgiyi hiç basmıyor; Word'ün düz yazı tipleri de onda yok.
+    const ince=t=>t.replace(/\b0?\.\d+pt(?= (?:solid|dashed|dotted|double))/g,'1px'),tip=Ios?['Calibri','Aptos','Tahoma','Segoe UI','Carlito'].map(a=>`@font-face{font-family:"${a}";src:local("Helvetica Neue"),local("HelveticaNeue")}@font-face{font-family:"${a}";font-weight:700;src:local("Helvetica Neue Bold"),local("HelveticaNeue-Bold")}`).join(''):'';
+    return htmlPdf(govde(tip,ince(st.innerHTML)+`<style>section.docx{box-shadow:none!important;margin:0!important;padding:0!important;width:auto!important;min-height:0!important;display:block!important}section.docx+section.docx{break-before:page}img{max-width:100%}</style>`+ince(k.innerHTML)),f.name,yatay,kn);
   }
   const w=new Worker('lib/tablo.js'),csv=e==='csv';let veri=await f.arrayBuffer();
   if(csv){try{veri=new TextDecoder('utf-8',{fatal:true}).decode(veri)}catch{veri=new TextDecoder('windows-1254').decode(veri)}}

@@ -29,16 +29,19 @@ enum Sayfalar {
         override var printableRect: CGRect { ic }
     }
 
-    /// Ölçüler milimetre; kenar: üst, sağ, alt, sol.
+    /// Ölçüler milimetre; kenar: üst, sağ, alt, sol. Yazdırma biçimleyicisi 1 CSS pikselini 1 nokta sayar; sayfa
+    /// piksel ölçüsünde (96 dpi) dizilip çizerken 0,75 küçültülür, böylece 12 punto yazı kâğıtta 12 punto olur.
     static func pdf(_ w: WKWebView, en: Double, boy: Double, kenar k: [Double]) -> Data? {
-        let kagit = CGRect(x: 0, y: 0, width: nokta(en), height: nokta(boy))
-        let c = Cizer(kagit, kagit.inset(by: UIEdgeInsets(top: nokta(k[0]), left: nokta(k[3]), bottom: nokta(k[2]), right: nokta(k[1]))))
+        let o: CGFloat = 0.75
+        func px(_ mm: Double) -> CGFloat { nokta(mm) / o }
+        let buyuk = CGRect(x: 0, y: 0, width: px(en), height: px(boy)), kagit = CGRect(x: 0, y: 0, width: nokta(en), height: nokta(boy))
+        let c = Cizer(buyuk, buyuk.inset(by: UIEdgeInsets(top: px(k[0]), left: px(k[3]), bottom: px(k[2]), right: px(k[1]))))
         c.addPrintFormatter(w.viewPrintFormatter(), startingAtPageAt: 0)
         let n = c.numberOfPages
         guard n > 0, n <= 500 else { return nil }
         c.prepare(forDrawingPages: NSRange(location: 0, length: n))
         return UIGraphicsPDFRenderer(bounds: kagit).pdfData { b in
-            for i in 0..<n { b.beginPage(); c.drawPage(at: i, in: kagit) }
+            for i in 0..<n { b.beginPage(); b.cgContext.scaleBy(x: o, y: o); c.drawPage(at: i, in: buyuk) }
         }
     }
 
