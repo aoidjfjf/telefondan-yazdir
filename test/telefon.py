@@ -108,5 +108,5 @@ async def magaza(js):
     await koy('/tmp/f.jpg', 'Tatil.jpg'); await js("[...document.querySelectorAll('button')].find(b=>b.textContent==='Yarım sayfa')?.click()"); await cek('foto')
     await js("$('kagitRow').scrollIntoView({block:'center'})"); await cek('ayar'); await js('scrollTo(0,0)')
     await koy('/tmp/Sözleşme.docx', 'Kira sözleşmesi.docx'); await cek('belge')
-    await js("pages=[];draw();$('pcard').click()"); time.sleep(1); await js("yaziciBulundu({ad:'Salon yazıcısı',adres:'ipp://192.168.1.52:631/ipp/print'});yaziciBulundu({ad:'Çalışma odası',adres:'ipp://192.168.1.60:631/ipp/print'})"); await cek('yazici'); await js('shut()')
+    await js("(()=>{pages=[];draw();$('pcard').click();const f=yaziciBulundu;yaziciBulundu=()=>{};f({ad:'Salon yazıcısı',adres:'ipp://192.168.1.52:631/ipp/print'});f({ad:'Çalışma odası',adres:'ipp://192.168.1.60:631/ipp/print'})})()"); await cek('yazici'); await js('shut()')
 asyncio.run(main())
