@@ -15,6 +15,7 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.net.nsd.NsdManager;
 import android.net.nsd.NsdServiceInfo;
+import android.os.Build;
 import android.os.Bundle;
 import android.provider.OpenableColumns;
 import android.util.Base64;
@@ -33,6 +34,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.Inet4Address;
+import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -215,7 +217,7 @@ public final class MainActivity extends Activity {
     private void ara() {
         araDur();
         arama = new NsdManager.DiscoveryListener() {
-            @Override public void onServiceFound(NsdServiceInfo s) { runOnUiThread(() -> { if (arama == this) { bakilacak.add(s); siradaki(); } }); }
+            @Override public void onServiceFound(NsdServiceInfo s) { Log.i("Yazdir", "duyuldu " + s.getServiceName()); runOnUiThread(() -> { if (arama == this) { bakilacak.add(s); siradaki(); } }); }
             @Override public void onServiceLost(NsdServiceInfo s) { }
             @Override public void onDiscoveryStarted(String t) { }
             @Override public void onDiscoveryStopped(String t) { }
@@ -238,13 +240,15 @@ public final class MainActivity extends Activity {
         if (bakiliyor || bakilacak.isEmpty()) return;
         bakiliyor = true;
         nsd().resolveService(bakilacak.poll(), new NsdManager.ResolveListener() {
-            @Override public void onResolveFailed(NsdServiceInfo s, int k) { devam(); }
+            @Override public void onResolveFailed(NsdServiceInfo s, int k) { Log.w("Yazdir", "çözülemedi " + k + " " + s.getServiceName()); devam(); }
             @Override public void onServiceResolved(NsdServiceInfo s) {
                 byte[] rp = s.getAttributes().get("rp");
                 String yol = rp == null ? "ipp/print" : new String(rp, StandardCharsets.UTF_8);
-                if (s.getHost() instanceof Inet4Address && yol.matches("[A-Za-z0-9._~/%-]{0,120}")) {
+                InetAddress ev = ipv4(s);
+                Log.i("Yazdir", "bulundu " + s.getServiceName() + " " + s.getHost() + " " + s.getPort());
+                if (ev != null && yol.matches("[A-Za-z0-9._~/%-]{0,120}")) {
                     try {
-                        JSONObject o = new JSONObject().put("ad", s.getServiceName()).put("adres", "ipp://" + s.getHost().getHostAddress() + ":" + s.getPort() + "/" + yol);
+                        JSONObject o = new JSONObject().put("ad", s.getServiceName()).put("adres", "ipp://" + ev.getHostAddress() + ":" + s.getPort() + "/" + yol);
                         js("yaziciBulundu", o);
                     } catch (JSONException e) { throw new IllegalStateException(e); }
                 }
@@ -252,6 +256,13 @@ public final class MainActivity extends Activity {
             }
             private void devam() { runOnUiThread(() -> { bakiliyor = false; siradaki(); }); }
         });
+    }
+
+    /** Yazıcı hem IPv6 hem IPv4 duyurabilir; IPv4 olanı seçer. */
+    @SuppressWarnings("deprecation")
+    private static InetAddress ipv4(NsdServiceInfo s) {
+        if (Build.VERSION.SDK_INT >= 34) for (InetAddress a : s.getHostAddresses()) if (a instanceof Inet4Address) return a;
+        return s.getHost() instanceof Inet4Address ? s.getHost() : null;
     }
 
     private static Ipp.Sayfa ac(byte[] j, int en, int boy) throws IOException {
