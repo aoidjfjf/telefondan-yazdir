@@ -68,8 +68,14 @@ async def main():
             if ad[0] == 'S': shot('belge' + ad[-4:-1])
             if not await js("pages.length"): print('NSD', adb('shell', 'logcat', '-d', '-t', '200', '*:W').replace(chr(10), ' ## ')[-6000:])
             assert await js("pages.length") == {'Sözleşme.docx': 3, 'Satış.xlsx': 3}.get(ad, 1); await js("geri()")
-        await js("Yerel.web()"); time.sleep(4); adb('shell', 'input', 'text', 'example.com'); adb('shell', 'input', 'keyevent', '66'); time.sleep(9); shot('web')
-        adb('shell', 'uiautomator', 'dump', '/sdcard/u.xml'); x = adb('shell', 'cat', '/sdcard/u.xml')
+        await js("Yerel.web()"); time.sleep(4); adb('shell', 'input', 'text', 'example.com'); time.sleep(2)
+        en, boy = map(int, adb('shell', 'wm', 'size').split()[-1].split('x'))
+        for i in range(4):   # önce klavyedeki tuş, olmazsa donanım Enter'ı
+            if i == 0: adb('shell', 'input', 'tap', str(int(en * .935)), str(int(boy * .925)))
+            else: adb('shell', 'input', 'keyevent', '66')
+            time.sleep(8); adb('shell', 'uiautomator', 'dump', '/sdcard/u.xml'); x = adb('shell', 'cat', '/sdcard/u.xml')
+            if 'https://example.com' in x: break
+        print('WEB tuş', i); shot('web')
         import re
         m = re.search(r'text="Bu sayfayı yazdır"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x, re.I); a = list(map(int, m.groups()))
         adb('shell', 'input', 'tap', str((a[0] + a[2]) // 2), str((a[1] + a[3]) // 2)); time.sleep(6)
