@@ -69,13 +69,13 @@ import XCTest
         await bekle(2)
         let t = try XCTUnwrap(e.presentedViewController as? Tarayici)
         t.git("example.com")
-        await bekle(8)
+        for _ in 0..<60 where t.web.isLoading || t.web.title != "Example Domain" { await bekle(1) }
         await ekran("web")
         t.yazdir()
         await bekle(4)
         let w = try await js("return [pages.length,pages[0]?.ad,$('msg').textContent].join(' | ')") as? String ?? ""
         print("WEB", w)
-        XCTAssertTrue(w.hasPrefix("1"))
+        XCTAssertTrue(w.hasPrefix("1 | Example Domain"), w)
         await ekran("websayfa")
         // Bilgisayar yolu: önce aynı ağdan, sonra internetten
         for (ad, ip) in [("wifi", a["ip"]!), ("internet", "10.255.255.1")] {
