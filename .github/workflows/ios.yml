@@ -4,7 +4,7 @@ permissions: { contents: read }
 jobs:
   ios:
     runs-on: ${{ matrix.os }}
-    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-15] } }   # biri sıra bulamazsa diğeri
+    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-latest, macos-15] } }   # biri sıra bulamazsa diğeri
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -19,6 +19,7 @@ jobs:
           xcodebuild build -project Yazdir.xcodeproj -scheme Yazdir -configuration Release -destination 'generic/platform=iOS' -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E 'error|warning: |BUILD' | sort -u
           ls -la /tmp/dd/Build/Products/Release-iphoneos/Yazdir.app
       - name: Simulatorde dene
+        timeout-minutes: 18
         run: |
           mkdir -p /tmp/ios /tmp/cikti; export YZ_TEST_CIKTI=/tmp/cikti
           go build -o /tmp/pcprog . ; (/tmp/pcprog --arka > /tmp/pc.log 2>&1 &) ; sleep 5
@@ -34,11 +35,12 @@ jobs:
           xcrun simctl status_bar $d override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
           (while sleep 0.5; do for f in /tmp/ios/iste_*; do [ -e "$f" ] || continue; xcrun simctl io $d screenshot "/tmp/ios/${f##*iste_}.png" > /dev/null 2>&1; rm -f "$f"; done; done) &
           cd ios; set -o pipefail
-          xcodebuild test -project Yazdir.xcodeproj -scheme Yazdir -destination "id=$d" -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E 'error|SURUM|BELGE|PDF [0-9]|AIRPRINT|IPTAL|WEB|SONUC|Executed|TEST|crash|Fatal|Yazdir kural' | grep -vE 'CHHaptic|ProcessSuspension'
+          xcodebuild test -project Yazdir.xcodeproj -scheme Yazdir -destination "id=$d" -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO 2>&1 | tee /tmp/ham.log | grep --line-buffered -E 'error|SURUM|BELGE|PDF [0-9]|AIRPRINT|IPTAL|WEB|SONUC|Executed|TEST|crash|Fatal|Yazdir kural' | grep -vE 'CHHaptic|ProcessSuspension'
       - name: Sonuc
         if: always()
         run: |
           grep -E 'yazdır|kutu|hata' ~/Library/Application\ Support/TelefondanYazdir/kayit.log /tmp/pc.log | tail -20 || true; ls -la /tmp/cikti /tmp/ios
+          date; tail -25 /tmp/ham.log | cut -c1-300; xcrun simctl list devices booted
           python3 - <<'P'
           import base64,glob,io,os
           from PIL import Image
