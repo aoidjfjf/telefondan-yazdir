@@ -32,7 +32,7 @@ async def main():
                     return r['result']['result'].get('value')
         print('sürüm', await js('navigator.userAgent')); time.sleep(3); shot('esles')
         # WiFi yazıcı duyurusu: ikinci uygulama aynı cihazda kendini yazıcı diye tanıtır
-        adb('install', '-r', sys.argv[2]); adb('shell', 'am', 'start', '-W', '-n', 'dene.paylas/.Duyur'); time.sleep(4)
+        adb('install', '-r', sys.argv[2]); adb('shell', 'am', 'start', '-W', '-n', 'dene.paylas/.Duyur'); time.sleep(12)
         adb('shell', 'am', 'start', '-n', PKG + '/.MainActivity'); time.sleep(2)
         await js("$('pcard').click()"); time.sleep(9); print('BULUNAN', await js("$('dlg').innerText.replace(/\\n+/g,' | ')")); shot('yazici'); print('NSD', adb('shell','logcat','-d','-s','Yazdir:*').replace(chr(10),' ## ')); await js("shut()")
         adb('shell', 'pm', 'grant', PKG, 'android.permission.CAMERA')
