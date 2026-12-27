@@ -70,6 +70,7 @@ jobs:
         with: { name: ciktilar, path: '*.pdf', if-no-files-found: ignore }
   android:
     runs-on: ubuntu-latest
+    strategy: { fail-fast: false, matrix: { api: [33, 34] } }
     timeout-minutes: 40
     env: { XDG_CONFIG_HOME: /tmp/pc, YZ_TEST_CIKTI: /tmp/cikti }
     steps:
@@ -92,7 +93,7 @@ jobs:
       - name: Emulatorde dene
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           disable-animations: true
@@ -104,7 +105,7 @@ jobs:
           ls -la /tmp/cikti
           ls -la /tmp/ip/*; python3 test/sonuc.py || true
           sha256sum /tmp/imzasiz.apk
-          base64 -w 6000 /tmp/imzasiz.apk | sed 's/^/APK /'
+          [ ${{ matrix.api }} = 33 ] || base64 -w 6000 /tmp/imzasiz.apk | sed 's/^/APK /'
   iphone:
     runs-on: ubuntu-latest
     timeout-minutes: 15

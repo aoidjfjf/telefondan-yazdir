@@ -240,7 +240,7 @@ function gotQR(t){
   $('pairMsg').textContent='';kv.set('secili','pc');show(true);return true;
 }
 let jsqr;
-const loadQR=()=>jsqr||=new Promise((ok,no)=>{const s=document.createElement('script');s.src='lib/jsQR.js';s.onload=ok;s.onerror=()=>{jsqr=null;no(new Error('Okuyucu açılamadı.'))};document.head.append(s)});
+const loadQR=()=>jsqr||(jsqr=new Promise((ok,no)=>{const s=document.createElement('script');s.src='lib/jsQR.js';s.onload=ok;s.onerror=()=>{jsqr=null;no(new Error('Okuyucu açılamadı.'))};document.head.append(s)}));
 function readQR(src,w,h){const c=document.createElement('canvas');const s=Math.min(1,900/Math.max(w,h));c.width=w*s;c.height=h*s;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(src,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height);return window.jsQR(d.data,c.width,c.height)?.data||''}
 let stream;
 function camOff(){stream?.getTracks().forEach(t=>t.stop());stream=null;$('cam').hidden=true;$('shot').hidden=$('camOk').hidden=true;$('camTip').textContent=''}
@@ -624,10 +624,10 @@ async function build(){
     if(pages.length>1)say(`Hazırlanıyor… ${i+1}/${pages.length}`);
     if(p.word){raws.push(p.word);parcalar.push({ad:p.word.name,boyut:p.word.size});data.push(p.word);last=null;continue}
     if(p.ham){
-      if(last&&last.file===p.ham.file&&p.ham.no===last.nos.at(-1)+1)last.nos.push(p.ham.no);
+      if(last&&last.file===p.ham.file&&p.ham.no===last.nos[last.nos.length-1]+1)last.nos.push(p.ham.no);
       else{last={file:p.ham.file,of:p.ham.of,nos:[p.ham.no],part:{ad:p.ham.file.name}};parcalar.push(last.part);
         const k=raws.indexOf(p.ham.file);if(k>=0)last.part.ayni=k+1;else{raws.push(p.ham.file);last.part.boyut=p.ham.file.size;data.push(p.ham.file)}}
-      const n=last.nos;last.part.sayfa=n.length===last.of?'':n.length>1?n[0]+'-'+n.at(-1):''+n[0];
+      const n=last.nos;last.part.sayfa=n.length===last.of?'':n.length>1?n[0]+'-'+n[n.length-1]:''+n[0];
       continue;
     }
     last=null;const resimler=[];

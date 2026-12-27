@@ -232,30 +232,54 @@ public final class MainActivity extends Activity {
         try { nsd().stopServiceDiscovery(arama); } catch (IllegalArgumentException e) { /* zaten durmuş */ }
         arama = null;
         bakilacak.clear();
+        if (Build.VERSION.SDK_INT >= 34) for (NsdManager.ServiceInfoCallback c : izlenen) {
+            try { nsd().unregisterServiceInfoCallback(c); } catch (IllegalArgumentException e) { /* kayıt olmamış */ }
+        }
+        izlenen.clear();
     }
 
-    /** Android aynı anda tek adres çözebildiği için sırayla gider. */
+    private final List<NsdManager.ServiceInfoCallback> izlenen = new ArrayList<>();
+    private int sira;
+
+    /** Android 14 öncesi aynı anda tek adres çözebiliyor; cevap vermeyen yazıcı sırayı tıkamasın diye 5 saniye sınırı var. */
     @SuppressWarnings("deprecation")
     private void siradaki() {
+        if (Build.VERSION.SDK_INT >= 34) {
+            for (NsdServiceInfo s; (s = bakilacak.poll()) != null; ) izle(s);
+            return;
+        }
         if (bakiliyor || bakilacak.isEmpty()) return;
         bakiliyor = true;
+        int no = ++sira;
+        Runnable devam = () -> { if (sira == no && bakiliyor) { bakiliyor = false; siradaki(); } };
+        web.postDelayed(devam, 5000);
         nsd().resolveService(bakilacak.poll(), new NsdManager.ResolveListener() {
-            @Override public void onResolveFailed(NsdServiceInfo s, int k) { Log.w("Yazdir", "çözülemedi " + k + " " + s.getServiceName()); devam(); }
-            @Override public void onServiceResolved(NsdServiceInfo s) {
-                byte[] rp = s.getAttributes().get("rp");
-                String yol = rp == null ? "ipp/print" : new String(rp, StandardCharsets.UTF_8);
-                InetAddress ev = ipv4(s);
-                Log.i("Yazdir", "bulundu " + s.getServiceName() + " " + s.getHost() + " " + s.getPort());
-                if (ev != null && yol.matches("[A-Za-z0-9._~/%-]{0,120}")) {
-                    try {
-                        JSONObject o = new JSONObject().put("ad", s.getServiceName()).put("adres", "ipp://" + ev.getHostAddress() + ":" + s.getPort() + "/" + yol);
-                        js("yaziciBulundu", o);
-                    } catch (JSONException e) { throw new IllegalStateException(e); }
-                }
-                devam();
-            }
-            private void devam() { runOnUiThread(() -> { bakiliyor = false; siradaki(); }); }
+            @Override public void onResolveFailed(NsdServiceInfo s, int k) { Log.w("Yazdir", "çözülemedi " + k + " " + s.getServiceName()); runOnUiThread(devam); }
+            @Override public void onServiceResolved(NsdServiceInfo s) { bulundu(s); runOnUiThread(devam); }
         });
+    }
+
+    @android.annotation.TargetApi(34)
+    private void izle(NsdServiceInfo s) {
+        NsdManager.ServiceInfoCallback c = new NsdManager.ServiceInfoCallback() {
+            @Override public void onServiceInfoCallbackRegistrationFailed(int k) { Log.w("Yazdir", "izlenemedi " + k); }
+            @Override public void onServiceUpdated(NsdServiceInfo s) { bulundu(s); }
+            @Override public void onServiceLost() { }
+            @Override public void onServiceInfoCallbackUnregistered() { }
+        };
+        izlenen.add(c);
+        nsd().registerServiceInfoCallback(s, getMainExecutor(), c);
+    }
+
+    private void bulundu(NsdServiceInfo s) {
+        InetAddress ev = ipv4(s);
+        byte[] rp = s.getAttributes().get("rp");
+        String yol = rp == null ? "ipp/print" : new String(rp, StandardCharsets.UTF_8);
+        Log.i("Yazdir", "bulundu " + s.getServiceName() + " " + ev + " " + s.getPort());
+        if (ev == null || !yol.matches("[A-Za-z0-9._~/%-]{0,120}")) return;
+        try {
+            js("yaziciBulundu", new JSONObject().put("ad", s.getServiceName()).put("adres", "ipp://" + ev.getHostAddress() + ":" + s.getPort() + "/" + yol));
+        } catch (JSONException e) { throw new IllegalStateException(e); }
     }
 
     /** Yazıcı hem IPv6 hem IPv4 duyurabilir; IPv4 olanı seçer. */
