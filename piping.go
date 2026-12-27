@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -30,6 +31,9 @@ func (r *relay) runPipe() {
 		box, err := r.pipeGet()
 		if r.ctx.Err() != nil {
 			return
+		}
+		if err == errRefresh {
+			continue
 		}
 		if err != nil {
 			log.Printf("sayfa yolu: %v", err)
@@ -56,9 +60,21 @@ func (r *relay) runPipe() {
 	}
 }
 
+var errRefresh = errors.New("tazele")
+
 func (r *relay) pipeGet() ([]byte, error) {
-	req, _ := http.NewRequestWithContext(r.ctx, "GET", pipeURL+"/"+topic(r.secret, "sayfa"), nil)
+	ctx, cancel := context.WithCancel(r.ctx)
+	defer cancel()
+	// Sunucu yeniden başlarsa bekleyen bağlantı sessizce ölü kalabiliyor; iş gelmedikçe iki dakikada bir tazelenir.
+	fresh := time.AfterFunc(2*time.Minute, cancel)
+	req, _ := http.NewRequestWithContext(ctx, "GET", pipeURL+"/"+topic(r.secret, "sayfa"), nil)
 	res, err := pipeClient.Do(req)
+	if !fresh.Stop() && r.ctx.Err() == nil {
+		if err == nil {
+			res.Body.Close()
+		}
+		return nil, errRefresh
+	}
 	if err != nil {
 		return nil, err
 	}

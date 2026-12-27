@@ -23,7 +23,7 @@ with sync_playwright() as pw:
         p.set_input_files('#file', fs); p.wait_for_selector('#edit:visible'); p.wait_for_selector('#go:enabled')
         if sb: p.click('[data-v=sb]')
         p.wait_for_timeout(2500); shot(ad); p.click('#go'); m = ''
-        for _ in range(240):
+        for _ in range(320):
             p.wait_for_timeout(500); m = p.inner_text('#msg')
             if '✓' in m or 'bad' in (p.get_attribute('#msg', 'class') or ''): break
         print('SONUC', ad, m, 'HATALAR', err, flush=True); assert m.startswith('Yazıcıya gönderildi'), m

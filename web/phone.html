@@ -683,11 +683,11 @@ async function viaNet({id,blob}){
       n++;got=p;if(p.durum!=='alindi'){end=p;return}
     }catch{if(!stop.signal.aborted)await wait(1500)}
   })();
-  const to=await topic('sayfa');let x,fail=0,next=0;
+  const to=await topic('sayfa'),bas=Date.now();let x,fail=0,next=0;
   const put=()=>{x=new XMLHttpRequest();x.open('PUT',`${PIPE}/${to}`);
     x.upload.onprogress=e=>{last=Date.now();if(!got)say('İnternetten gönderiliyor… %'+Math.min(100,Math.round(e.loaded/box.size*100)))};
     // Hat o an doluysa ya da koptuysa kısa süre sonra yeniden dener; aynı iş iki kez basılmaz.
-    x.onloadend=()=>{if(x.status!==200&&!got){fail++;next=Date.now()+2500}};x.send(box)};
+    const y=x;y.onloadend=()=>{if(y===x&&y.status!==200&&!got){fail++;next=Date.now()+2500}};x.send(box)};
   try{
     put();
     for(;;){
@@ -696,7 +696,9 @@ async function viaNet({id,blob}){
       if(got)say('Yazıcıya aktarılıyor…');
       else if(next&&Date.now()>next){if(fail>3)throw new Error('Gönderilemedi. İnternet bağlantını kontrol et, biraz sonra tekrar dene.');next=0;put()}
       const idle=Date.now()-last;
-      if(!got&&idle>45000)throw new Error('Bilgisayar cevap vermiyor. Açık, internete bağlı ve programın yeni sürümü çalışıyor mu bak.');
+      // PC'nin hattı kopmuş olabilir: aynı işi yeniden dener, PC onu iki kez basmaz.
+      if(!got&&idle>25000&&Date.now()-bas<130000){const y=x;put();y.abort();last=Date.now();continue}
+      if(!got&&idle>25000)throw new Error('Bilgisayar cevap vermiyor. Açık, internete bağlı ve programın yeni sürümü çalışıyor mu bak.');
       if(got&&idle>420000)throw new Error('Dosya gitti ama sonucu öğrenemedim. Yazıcıya bak.');
     }
   }finally{stop.abort();if(!got)x.abort()}

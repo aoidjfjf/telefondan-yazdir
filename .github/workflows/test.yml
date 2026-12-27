@@ -80,7 +80,7 @@ jobs:
         run: |
           sudo apt-get install -y -qq cups-ipp-utils avahi-daemon libcupsimage2-dev > /dev/null 2>&1; sudo systemctl start avahi-daemon
           gcc -w -o /tmp/rd test/raster.c -lcupsimage -lcups; mkdir -p /tmp/ip/{pdf,pwg,jpg}
-          pip install -q websockets pillow
+          pip install -q websockets pillow pypdfium2
           android/derle.sh /tmp/imzasiz.apk
           test/paylas/derle.sh /tmp/paylas.apk
           android/derle.sh /tmp/dene.apk --debug-mode
