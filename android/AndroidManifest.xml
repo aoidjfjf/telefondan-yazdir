@@ -29,6 +29,7 @@
                 <data android:mimeType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"/>
                 <data android:mimeType="application/vnd.ms-excel"/>
                 <data android:mimeType="text/csv"/>
+                <data android:mimeType="text/plain"/>
             </intent-filter>
         </activity>
         <activity android:name="io.github.aoidjfjf.yazdir.Tarayici" android:exported="false" android:windowSoftInputMode="adjustResize"

@@ -1,0 +1,26 @@
+# App Store Connect'e yükler (TestFlight'a düşer). Elle başlatılır: Actions > App Store'a yükle > Run workflow.
+# Önce depo ayarlarına dört gizli değer girilmeli: APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (AuthKey_….p8 dosyasının içi).
+name: App Store'a yükle
+on: { workflow_dispatch: }
+permissions: { contents: read }
+jobs:
+  yukle:
+    runs-on: macos-26
+    timeout-minutes: 45
+    env: { APPLE_TEAM_ID: "${{ secrets.APPLE_TEAM_ID }}", ASC_KEY_ID: "${{ secrets.ASC_KEY_ID }}", ASC_ISSUER_ID: "${{ secrets.ASC_ISSUER_ID }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Yukle
+        env: { ASC_KEY_P8: "${{ secrets.ASC_KEY_P8 }}" }
+        run: |
+          set -euo pipefail
+          [ -n "$APPLE_TEAM_ID" ] && [ -n "$ASC_KEY_ID" ] && [ -n "$ASC_ISSUER_ID" ] && [ -n "$ASC_KEY_P8" ] || { echo '::error::Apple anahtarları depo ayarlarına girilmemiş.'; exit 1; }
+          umask 077; k="$RUNNER_TEMP/AuthKey.p8"; printf '%s\n' "$ASC_KEY_P8" > "$k"; trap 'rm -f "$k"' EXIT
+          brew install -q xcodegen > /dev/null; ios/hazirla.sh; cd ios
+          y=(-allowProvisioningUpdates -authenticationKeyPath "$k" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+          xcodebuild archive -quiet -project Yazdir.xcodeproj -scheme Yazdir -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Yazdir.xcarchive" DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" "${y[@]}"
+          cat > "$RUNNER_TEMP/cikis.plist" <<P
+          <?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict><key>method</key><string>app-store-connect</string><key>destination</key><string>upload</string><key>teamID</key><string>$APPLE_TEAM_ID</string></dict></plist>
+          P
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Yazdir.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/cikis.plist" -exportPath "$RUNNER_TEMP/cikis" "${y[@]}"

@@ -208,13 +208,13 @@ final class Cevirici: NSObject, WKNavigationDelegate {
     private var web: WKWebView?
     private var son: ((Data?) -> Void)?
     private let en, boy: Double, kenar: [Double]
-    private static let kapali = #"[{"trigger":{"url-filter":"^(https?|wss?|ftp|file):"},"action":{"type":"block"}}]"#
+    private static let kapali = "[" + ["https?", "wss?", "ftp", "file"].map { "{\"trigger\":{\"url-filter\":\"^\($0):\"},\"action\":{\"type\":\"block\"}}" }.joined(separator: ",") + "]"
 
     init(_ ust: UIView, _ html: String, en: Double, boy: Double, kenar: [Double], son: @escaping (Data?) -> Void) {
         self.en = en; self.boy = boy; self.kenar = kenar; self.son = son
         super.init()
-        WKContentRuleListStore.default().compileContentRuleList(forIdentifier: "kapali", encodedContentRuleList: Self.kapali) { [weak self, weak ust] l, _ in
-            guard let self, let ust, let l else { self?.bit(nil); return }
+        WKContentRuleListStore.default().compileContentRuleList(forIdentifier: "kapali", encodedContentRuleList: Self.kapali) { [weak self, weak ust] l, h in
+            guard let self, let ust, let l else { NSLog("Yazdir kural: %@", String(describing: h)); self?.bit(nil); return }
             let a = WKWebViewConfiguration()
             a.websiteDataStore = .nonPersistent()
             a.defaultWebpagePreferences.allowsContentJavaScript = false

@@ -68,8 +68,8 @@ final class Gonderici: NSObject, URLSessionTaskDelegate {
         guard let h = u.host, let p = NWEndpoint.Port(rawValue: UInt16(clamping: u.port ?? 80)) else { return false }
         let c = NWConnection(host: NWEndpoint.Host(h), port: p, using: .tcp), q = DispatchQueue(label: "ulas")
         return await withCheckedContinuation { k in
-            var bitti = false
-            func son(_ v: Bool) { if bitti { return }; bitti = true; c.stateUpdateHandler = nil; c.cancel(); k.resume(returning: v) }
+            nonisolated(unsafe) var bitti = false
+            @Sendable func son(_ v: Bool) { if bitti { return }; bitti = true; c.stateUpdateHandler = nil; c.cancel(); k.resume(returning: v) }
             c.stateUpdateHandler = { s in
                 switch s { case .ready: son(true); case .failed, .cancelled: son(false); default: break }
             }

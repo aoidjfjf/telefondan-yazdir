@@ -20,7 +20,7 @@ jobs:
         run: |
           mkdir -p /tmp/ios /tmp/cikti; export YZ_TEST_CIKTI=/tmp/cikti
           go build -o /tmp/pcprog . ; (/tmp/pcprog --arka > /tmp/pc.log 2>&1 &) ; sleep 5
-          python3 test/belge.py /tmp/ios
+          python3 test/belge.py /tmp/ios; cp /tmp/ios/Sözleşme.docx '/tmp/ios/Kira sözleşmesi.docx'; python3 test/foto.py /tmp/ios/Tatil.jpg
           python3 - "$(ipconfig getifaddr en0)" <<'P'
           import glob,json,os,sys
           from PIL import Image,ImageDraw
@@ -32,7 +32,7 @@ jobs:
           xcrun simctl status_bar $d override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
           (while sleep 0.5; do for f in /tmp/ios/iste_*; do [ -e "$f" ] || continue; xcrun simctl io $d screenshot "/tmp/ios/${f##*iste_}.png" > /dev/null 2>&1; rm -f "$f"; done; done) &
           cd ios; set -o pipefail
-          xcodebuild test -project Yazdir.xcodeproj -scheme Yazdir -destination "id=$d" -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E 'error|SURUM|BELGE|PDF [0-9]|AIRPRINT|IPTAL|WEB|SONUC|Executed|TEST|crash|Fatal'
+          xcodebuild test -project Yazdir.xcodeproj -scheme Yazdir -destination "id=$d" -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E 'error|SURUM|BELGE|PDF [0-9]|AIRPRINT|IPTAL|WEB|SONUC|Executed|TEST|crash|Fatal|Yazdir kural' | grep -vE 'CHHaptic|ProcessSuspension'
       - name: Sonuc
         if: always()
         run: |
@@ -41,7 +41,7 @@ jobs:
           import base64,glob,io,os
           from PIL import Image
           for f in sorted(glob.glob('/tmp/ios/*.png')):
-              im=Image.open(f).convert('RGB');im.thumbnail((360,800));b=io.BytesIO();im.save(b,'JPEG',quality=70);print('IMG',os.path.basename(f)[:-4],base64.b64encode(b.getvalue()).decode())
+              im=Image.open(f).convert('RGB');'mag_' in f or im.thumbnail((360,800));b=io.BytesIO();im.save(b,'JPEG',quality=70);print('IMG',os.path.basename(f)[:-4],base64.b64encode(b.getvalue()).decode())
           for f in sorted(glob.glob('/tmp/ios/*.pdf')):
               os.system(f"sips -s format png --resampleHeightWidthMax 700 '{f}' --out /tmp/k.png > /dev/null 2>&1");im=Image.open('/tmp/k.png').convert('RGB');b=io.BytesIO();im.save(b,'JPEG',quality=70);print('IMG','pdf_'+os.path.basename(f)[:-4],base64.b64encode(b.getvalue()).decode())
           P

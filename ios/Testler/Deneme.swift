@@ -34,7 +34,7 @@ import XCTest
             try await ekle(ad, tur)
             let r = try await js("return [pages.length,pages[0]?.yatay,$('msg').textContent].join(' | ')") as? String ?? ""
             print("BELGE", ad, r)
-            XCTAssertFalse(r.hasPrefix("0"), ad)
+            XCTAssertTrue(r.hasPrefix(ad.hasSuffix("x") ? "3" : "1"), ad)
             await bekle(1)
             await ekran("belge_" + (ad as NSString).pathExtension)
             _ = try await js("pages=[];sel=null;cur=0;draw()")
@@ -89,5 +89,19 @@ import XCTest
             XCTAssertTrue(s.hasSuffix("✓"), s)
         }
         await ekran("bitti")
+        // Mağaza görselleri: gerçek uygulama, örnek içerikle
+        _ = try await js("kv.set('son',[]);kv.set('secili','airprint');pages=[];sel=null;cur=0;say('');card();draw();scrollTo(0,0)")
+        await bekle(1); await ekran("mag_ana")
+        _ = try await js("window.confirm=()=>true")
+        try await ekle("Tatil.jpg", "image/jpeg")
+        _ = try await js("[...document.querySelectorAll('button')].find(b=>b.textContent==='Yarım sayfa')?.click()")
+        await bekle(1); await ekran("mag_foto")
+        _ = try await js("pages=[];sel=null;cur=0")
+        try await ekle("Kira sözleşmesi.docx", "")
+        await bekle(1); await ekran("mag_belge")
+        _ = try await js("pages=[];sel=null;cur=0;draw();$('pcard').click()")
+        await bekle(1); await ekran("mag_yazici")
+        _ = try await js("shut();pick('metin');$('dlg').querySelector('textarea').value='Alışveriş listesi\\n\\nSüt\\nEkmek\\nZeytin\\nDomates';$('dlg').querySelector('textarea').blur()")
+        await bekle(1); await ekran("mag_metin")
     }
 }

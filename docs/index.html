@@ -379,12 +379,14 @@ function pick(t){
   if(t==='foto'||t==='belge'){$('file').accept=t==='foto'?'image/*':DOC;$('file').click()}
   else if(t==='vesika')$('oneFile').click();
   else if(t==='web')Yerel.web();
-  else if(t==='metin'){
-    const d=pencere('Metin yaz'),a=el('textarea'),b=el('button','Sayfaya koy','go');a.setAttribute('aria-label','Basılacak metin');b.style.marginTop='12px';d.append(a,b);a.focus();
-    b.onclick=async()=>{const v=a.value.trimEnd();if(!v)return;shut();busy=true;say('Hazırlanıyor…');draw();const n=pages.length;try{pages.push(...await pdfPages(await metinPdf(v,'Metin'),'Metin'));say('')}catch(e){say(e.message,true)}busy=false;go(n)};
-  }
+  else if(t==='metin')metinYaz('');
   else if(Ios)Yerel.tara();
   else if(Wifi)scan();else $('capFile').click();
+}
+window.metinGeldi=t=>{if(!busy)metinYaz(t)};
+function metinYaz(ilk){
+    const d=pencere('Metin yaz'),a=el('textarea'),b=el('button','Sayfaya koy','go');a.setAttribute('aria-label','Basılacak metin');b.style.marginTop='12px';d.append(a,b);a.value=ilk;a.focus();
+    b.onclick=async()=>{const v=a.value.trimEnd();if(!v)return;shut();busy=true;say('Hazırlanıyor…');draw();const n=pages.length;try{pages.push(...await pdfPages(await metinPdf(v,'Metin'),'Metin'));say('')}catch(e){say(e.message,true)}busy=false;go(n)};
 }
 $('tiles').onclick=e=>{const b=e.target.closest('[data-t]');if(b)pick(b.dataset.t)};
 $('add').onclick=()=>{const d=pencere('Ne eklensin?'),t=$('tiles').cloneNode(true);t.id='';t.querySelector('[data-t=vesika]').remove();t.style.gridAutoRows='auto';t.onclick=e=>{const b=e.target.closest('[data-t]');if(b){shut();pick(b.dataset.t)}};d.append(t)};

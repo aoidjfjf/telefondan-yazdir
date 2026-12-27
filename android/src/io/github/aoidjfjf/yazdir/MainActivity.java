@@ -182,6 +182,15 @@ public final class MainActivity extends Activity {
     /** Başka uygulamadan "Paylaş" ile gelen dosyalar; sadece content:// kabul edilir. */
     private void al(Intent i) {
         if (i == null) return;
+        String t = i.getStringExtra(Intent.EXTRA_TEXT);
+        if (Intent.ACTION_SEND.equals(i.getAction()) && t != null && !i.hasExtra(Intent.EXTRA_STREAM)) {
+            i.removeExtra(Intent.EXTRA_TEXT);
+            // Tarayıcıdan paylaşılan bağlantı küçük tarayıcıda açılır, düz metin "Metin yaz" penceresine düşer.
+            Matcher m = Pattern.compile("(?s)(?:.*\\s)?(https?://\\S+)\\s*").matcher(t);
+            if (m.matches()) startActivityForResult(new Intent(this, Tarayici.class).putExtra("adres", m.group(1)), 3);
+            else metin = t.length() > 100_000 ? t.substring(0, 100_000) : t;
+            return;
+        }
         List<Uri> l = new ArrayList<>();
         if (Intent.ACTION_SEND.equals(i.getAction())) l.add(i.getParcelableExtra(Intent.EXTRA_STREAM));
         else if (Intent.ACTION_SEND_MULTIPLE.equals(i.getAction())) {
@@ -191,7 +200,10 @@ public final class MainActivity extends Activity {
         synchronized (paylasilan) { for (Uri u : l) if (u != null && "content".equals(u.getScheme())) paylasilan.add(u); }
     }
 
+    private String metin;
+
     private void paylasilaniVer() {
+        if (metin != null) { js("metinGeldi", metin); metin = null; }
         JSONArray a = new JSONArray();
         synchronized (paylasilan) {
             for (; verilen < paylasilan.size(); verilen++) {

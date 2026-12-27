@@ -74,6 +74,11 @@ async def main():
         m = re.search(r'text="Bu sayfayı yazdır"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x, re.I); a = list(map(int, m.groups()))
         adb('shell', 'input', 'tap', str((a[0] + a[2]) // 2), str((a[1] + a[3]) // 2)); time.sleep(6)
         print('WEB', await js("[pages.length,pages[0]?.ad,$('msg').textContent]")); shot('websayfa'); assert await js("pages.length"); await js("geri()")
+        # Chrome'dan "Paylaş": bağlantı küçük tarayıcıda, düz metin yazı penceresinde açılır
+        adb('shell', 'am', 'start', '-n', ANA, '-a', 'android.intent.action.SEND', '-t', 'text/plain', '--es', 'android.intent.extra.TEXT', "'Örnek https://example.com/'"); time.sleep(8); shot('paylaslink')
+        adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+        adb('shell', 'am', 'start', '-n', ANA, '-a', 'android.intent.action.SEND', '-t', 'text/plain', '--es', 'android.intent.extra.TEXT', "'Merhaba dünya'"); time.sleep(3)
+        print('WEB metin', await js("$('dlg').querySelector('textarea')?.value")); assert await js("$('dlg').querySelector('textarea').value") == 'Merhaba dünya'; await js('shut()')
         # Foto kâğıdı, yüksek kalite, kenarsız (PWG yazıcı)
         await js("$('pcard').click()"); await js("(()=>{const f=$('dlg').querySelector('form');f.querySelector('input').value='10.0.2.2:8502';f.requestSubmit()})()"); time.sleep(4)
         print('SECENEK', await js("JSON.stringify(target())")); await js(ekle)
@@ -85,4 +90,22 @@ async def main():
         time.sleep(8); print('PAYLAS', await js("[pages.length,pages[0]?.ad,$('msg').textContent]")); shot('paylas')
         assert await js('pages.length') == 2
         await js("$('go').onclick()"); print('PAYLAS BASILDI', await js("$('msg').textContent"))
+        if os.environ.get('MAGAZA'): await magaza(js)
+async def magaza(js):
+    # Mağaza görselleri: gerçek uygulama, örnek içerikle, tam boy ekran
+    adb('shell', 'wm', 'size', '1080x2160'); adb('shell', 'wm', 'density', '440'); adb('shell', 'settings', 'put', 'global', 'sysui_demo_allowed', '1')
+    for k in ('enter', 'clock -e hhmm 0941', 'battery -e level 100 -e plugged false', 'network -e wifi show -e level 4 -e fully true', 'notifications -e visible false'):
+        adb('shell', 'am broadcast -a com.android.systemui.demo -e command ' + k)
+    async def cek(n):
+        time.sleep(3); open('m.png', 'wb').write(adb('exec-out', 'screencap', '-p', ham=True)); Image.open('m.png').convert('RGB').save('m.jpg', quality=88)
+        print('IMG', 'mag_' + n, base64.b64encode(open('m.jpg', 'rb').read()).decode(), flush=True)
+    async def koy(f, ad):
+        b = base64.b64encode(open(f, 'rb').read()).decode()
+        await js("window.confirm=()=>true;pages=[];sel=null;cur=0;draw();say('')"); await js(f"addFiles([new File([Uint8Array.from(atob('{b}'),c=>c.charCodeAt(0))],{json.dumps(ad)},{{type:'{'image/jpeg' if f.endswith('jpg') else ''}'}})])"); time.sleep(3)
+    subprocess.run(['python3', 'test/foto.py', '/tmp/f.jpg'], check=True)
+    await js("pages=[];draw();say('');kv.set('son',[]);kv.set('yazicilar',[{ad:'Ofis yazıcısı',adres:'ipp://192.168.1.44:631/ipp/print',renk:true,cift:true,kagitlar:['iso_a4_210x297mm','iso_a5_148x210mm','na_index-4x6_4x6in'],turler:['stationery','photographic-glossy'],kaliteler:['3','4','5'],kenarsiz:true}]);kv.set('secili','ipp://192.168.1.44:631/ipp/print');card();draw()"); await cek('ana')
+    await koy('/tmp/f.jpg', 'Tatil.jpg'); await js("[...document.querySelectorAll('button')].find(b=>b.textContent==='Yarım sayfa')?.click()"); await cek('foto')
+    await js("$('kagitRow').scrollIntoView({block:'center'})"); await cek('ayar'); await js('scrollTo(0,0)')
+    await koy('/tmp/Sözleşme.docx', 'Kira sözleşmesi.docx'); await cek('belge')
+    await js("pages=[];draw();$('pcard').click()"); time.sleep(1); await js("yaziciBulundu({ad:'Salon yazıcısı',adres:'ipp://192.168.1.52:631/ipp/print'});yaziciBulundu({ad:'Çalışma odası',adres:'ipp://192.168.1.60:631/ipp/print'})"); await cek('yazici'); await js('shut()')
 asyncio.run(main())

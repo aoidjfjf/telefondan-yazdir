@@ -69,6 +69,10 @@ public final class Tarayici extends Activity {
         });
         bas = new Button(this);
         bas.setText("Bu sayfayı yazdır");
+        int[][] dal = {{android.R.attr.state_enabled}, {}};
+        bas.setBackgroundTintList(new android.content.res.ColorStateList(dal, new int[] {0xff0f5c4d, 0x33808080}));
+        bas.setTextColor(new android.content.res.ColorStateList(dal, new int[] {0xffffffff, 0xff808080}));
+        bas.setAllCaps(false);
         bas.setEnabled(false);
         bas.setOnClickListener(v -> yazdir());
         LinearLayout hepsi = new LinearLayout(this);
