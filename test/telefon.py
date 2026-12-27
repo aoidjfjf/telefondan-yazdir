@@ -71,7 +71,7 @@ async def main():
         await js("Yerel.web()"); time.sleep(4); adb('shell', 'input', 'text', 'example.com'); time.sleep(2)
         en, boy = map(int, adb('shell', 'wm', 'size').split()[-1].split('x'))
         for i in range(4):   # önce klavyedeki tuş, olmazsa donanım Enter'ı
-            if i == 0: adb('shell', 'input', 'tap', str(int(en * .935)), str(int(boy * .925)))
+            if i == 0 and '16' in adb('shell', 'getprop', 'ro.build.version.release'): adb('shell', 'input', 'tap', str(int(en * .935)), str(int(boy * .925)))
             else: adb('shell', 'input', 'keyevent', '66')
             time.sleep(8); adb('shell', 'uiautomator', 'dump', '/sdcard/u.xml'); x = adb('shell', 'cat', '/sdcard/u.xml')
             if 'https://example.com' in x: break
