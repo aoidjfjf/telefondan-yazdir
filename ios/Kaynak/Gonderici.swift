@@ -13,7 +13,7 @@ final class Gonderici: NSObject, URLSessionTaskDelegate {
     private struct Durum { let durum, hata: String }
 
     /// Kendi sunucumuz; ulaşılamazsa ya da bilgisayardaki program eskiyse yedek kullanılır.
-    static var sunucu = "https://yazdir.ovelio.com"
+    static var sunucu = "https://yazdir.ovelioapp.com"
     static let yedek = "https://ntfy.sh", parca = 1_900_000, enCok = 60_000_000, yedekEnCok = 18_000_000
     private let adres, sir, id: String
     private let olay: Olay

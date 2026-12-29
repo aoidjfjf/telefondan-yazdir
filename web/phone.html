@@ -768,7 +768,7 @@ async function follow(id){
   }
 }
 // Önce kendi sunucumuz (sunucu/); o yoksa ya da PC programı eskiyse yedek: ppng.io (piping.go).
-const SUNUCU=document.querySelector('meta[name=sunucu]')?.content||'https://yazdir.ovelio.com',PIPE='https://ppng.io',utf=t=>new TextEncoder().encode(t),wait=ms=>new Promise(r=>setTimeout(r,ms));
+const SUNUCU=document.querySelector('meta[name=sunucu]')?.content||'https://yazdir.ovelioapp.com',PIPE='https://ppng.io',utf=t=>new TextEncoder().encode(t),wait=ms=>new Promise(r=>setTimeout(r,ms));
 const derive=async w=>new Uint8Array(await crypto.subtle.digest('SHA-256',utf(`telefondan-yazdir|${w}|${sir()}`)));
 const topic=async w=>'yz'+[...(await derive(w)).slice(0,20)].map(b=>b.toString(16).padStart(2,'0')).join('');
 const son=m=>Object.assign(new Error(m),{son:true});

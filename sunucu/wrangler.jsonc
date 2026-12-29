@@ -5,7 +5,7 @@
   "compatibility_date": "2026-10-01",
   "workers_dev": false,
   "preview_urls": false,
-  "routes": [{ "pattern": "yazdir.ovelio.com", "custom_domain": true }],
+  "routes": [{ "pattern": "yazdir.ovelioapp.com", "custom_domain": true }],
   "durable_objects": { "bindings": [{ "name": "ODA", "class_name": "Oda" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Oda"] }],
   "ratelimits": [{ "name": "SINIR", "namespace_id": "8631", "simple": { "limit": 300, "period": 60 } }]

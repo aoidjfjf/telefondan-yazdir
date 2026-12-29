@@ -25,7 +25,7 @@ final class Gonderici {
     interface Dinle { void olay(String tur, String mesaj); }
 
     /** Kendi sunucumuz; ulaşılamazsa ya da bilgisayardaki program eskiyse YEDEK kullanılır. */
-    static String sunucu = "https://yazdir.ovelio.com";
+    static String sunucu = "https://yazdir.ovelioapp.com";
     static final String YEDEK = "https://ntfy.sh";
     static final int PARCA = 1_900_000, EN_COK = 60_000_000, YEDEK_EN_COK = 18_000_000;
 

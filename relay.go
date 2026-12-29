@@ -35,7 +35,7 @@ const (
 )
 
 // ownURL kendi sunucumuz; testte YZ_SUNUCU ile değişir.
-var ownURL = cmp.Or(os.Getenv("YZ_SUNUCU"), "https://yazdir.ovelio.com")
+var ownURL = cmp.Or(os.Getenv("YZ_SUNUCU"), "https://yazdir.ovelioapp.com")
 
 func derive(secret, what string) []byte {
 	s := sha256.Sum256([]byte("telefondan-yazdir|" + what + "|" + secret))

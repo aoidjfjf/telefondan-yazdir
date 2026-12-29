@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' blob: https://yazdir.ovelio.com https://ppng.io; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' blob: https://yazdir.ovelioapp.com https://ppng.io; base-uri 'none'; form-action 'none'">
 <meta name="yol" content="internet">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0f5c4d">
@@ -322,7 +322,7 @@ async function htmlPdf(html,ad,yatay,kenar){
   return new File([await r.blob()],ad+'.pdf',{type:'application/pdf'});
 }
 const govde=(stil,ic)=>`<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' blob: https://yazdir.ovelio.com https://ppng.io; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' blob: https://yazdir.ovelioapp.com https://ppng.io; base-uri 'none'; form-action 'none'">
 <meta name="yol" content="internet"><style>*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;color:#000;background:#fff}${stil}</style></head><body>${ic}</body></html>`;
 const metinPdf=(t,ad)=>{const d=document.createElement('div');d.textContent=t;return htmlPdf(govde('body{font:12pt/1.45 sans-serif;white-space:pre-wrap;overflow-wrap:anywhere}',d.innerHTML),ad,false,[15,15,15,15])};
 async function toPdf(f){
@@ -772,7 +772,7 @@ async function follow(id){
   }
 }
 // Önce kendi sunucumuz (sunucu/); o yoksa ya da PC programı eskiyse yedek: ppng.io (piping.go).
-const SUNUCU=document.querySelector('meta[name=sunucu]')?.content||'https://yazdir.ovelio.com',PIPE='https://ppng.io',utf=t=>new TextEncoder().encode(t),wait=ms=>new Promise(r=>setTimeout(r,ms));
+const SUNUCU=document.querySelector('meta[name=sunucu]')?.content||'https://yazdir.ovelioapp.com',PIPE='https://ppng.io',utf=t=>new TextEncoder().encode(t),wait=ms=>new Promise(r=>setTimeout(r,ms));
 const derive=async w=>new Uint8Array(await crypto.subtle.digest('SHA-256',utf(`telefondan-yazdir|${w}|${sir()}`)));
 const topic=async w=>'yz'+[...(await derive(w)).slice(0,20)].map(b=>b.toString(16).padStart(2,'0')).join('');
 const son=m=>Object.assign(new Error(m),{son:true});
