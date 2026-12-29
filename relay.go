@@ -1,11 +1,13 @@
 package main
 
-// İnternetten yazdırma: telefon ile bu bilgisayar, ntfy.sh üzerinden şifreli kutular alıp verir.
+// İnternetten yazdırma: telefon ile bu bilgisayar, kendi sunucumuz (sunucu/) üzerinden şifreli kutular alıp verir.
+// O kapalıysa yedek yol olan ntfy.sh kullanılır; bilgisayar ikisini birden dinler.
 // Aradaki sunucu sadece rastgele görünen bir kanal adı ve AES-256-GCM ile şifrelenmiş veri görür.
 
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/aes"
 	"crypto/cipher"
@@ -19,6 +21,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -27,9 +30,12 @@ import (
 
 const (
 	relayURL  = "https://ntfy.sh"
-	maxChunks = 12
+	maxChunks = 40
 	maxAge    = 4 * time.Hour
 )
+
+// ownURL kendi sunucumuz; testte YZ_SUNUCU ile değişir.
+var ownURL = cmp.Or(os.Getenv("YZ_SUNUCU"), "https://yazdir.ovelio.com")
 
 func derive(secret, what string) []byte {
 	s := sha256.Sum256([]byte("telefondan-yazdir|" + what + "|" + secret))
@@ -139,36 +145,59 @@ func (a *App) startRelay() {
 	a.relayState = "baglaniyor"
 	ctx, cancel := context.WithCancel(context.Background())
 	a.relayStop = cancel
-	r := &relay{app: a, ctx: ctx, secret: a.cfg.Secret, since: "3h", parts: map[string][][]byte{}}
-	go r.run()
-	go r.runPipe()
+	st := map[string]string{}
+	for _, u := range []string{ownURL, relayURL} {
+		r := &relay{app: a, ctx: ctx, secret: a.cfg.Secret, base: u, since: "3h", parts: map[string]*parts{}, states: st}
+		if u == ownURL {
+			go r.run(r.listenOwn)
+		} else {
+			go r.run(r.listen)
+			go r.runPipe()
+		}
+	}
 }
 
 type relay struct {
 	app    *App
 	ctx    context.Context
 	secret string
+	base   string
 	since  string
-	parts  map[string][][]byte
+	parts  map[string]*parts
+	states map[string]string // yol başına durum; app.mu korur
+	ws     *wsConn
+}
+
+type parts struct {
+	data [][]byte
+	ids  []string
 }
 
 func (r *relay) state(s string) {
 	r.app.mu.Lock()
 	defer r.app.mu.Unlock()
-	if r.ctx.Err() == nil {
-		r.app.relayState = s
+	if r.ctx.Err() != nil {
+		return
+	}
+	// Yollardan biri bağlıysa dışarıdan yazdırılabilir.
+	r.states[r.base] = s
+	r.app.relayState = s
+	for _, v := range r.states {
+		if v == "bagli" {
+			r.app.relayState = v
+		}
 	}
 }
 
-func (r *relay) run() {
+func (r *relay) run(listen func() error) {
 	wait := 5 * time.Second
 	for r.ctx.Err() == nil {
 		start := time.Now()
-		err := r.listen()
+		err := listen()
 		if r.ctx.Err() != nil {
 			return
 		}
-		log.Printf("aktarma koptu: %v", err)
+		log.Printf("aktarma koptu (%s): %v", r.base, err)
 		r.state("kopuk")
 		if time.Since(start) > time.Minute {
 			wait = 5 * time.Second
@@ -190,10 +219,74 @@ type ntfyMsg struct {
 	} `json:"attachment"`
 }
 
+// listenOwn kendi sunucumuzda WebSocket ile bekler; boşta sunucu uyur, haber anında gelir.
+func (r *relay) listenOwn() error {
+	ctx, cancel := context.WithCancel(r.ctx)
+	defer cancel()
+	dog := time.AfterFunc(30*time.Second, cancel)
+	defer dog.Stop()
+	c, err := wsDial(ctx, r.base+"/"+topic(r.secret, "istek")+"/ws?since="+r.since)
+	if err != nil {
+		return err
+	}
+	defer c.close()
+	context.AfterFunc(ctx, c.close)
+	r.app.mu.Lock()
+	r.ws = c
+	r.app.mu.Unlock()
+	alive := func() { dog.Reset(100 * time.Second) }
+	alive()
+	go func() {
+		t := time.NewTicker(40 * time.Second)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				c.send(9, nil)
+			}
+		}
+	}()
+	r.state("bagli")
+	for {
+		b, err := c.read(alive)
+		if err != nil {
+			return err
+		}
+		dog.Stop() // indirme uzun sürebilir
+		r.message(b)
+		alive()
+	}
+}
+
+func (r *relay) message(b []byte) {
+	var m ntfyMsg
+	if json.Unmarshal(b, &m) != nil || m.Event != "message" {
+		return
+	}
+	if m.Attachment != nil {
+		if err := r.chunk(m.ID, m.Attachment.Name, m.Attachment.URL); err != nil {
+			log.Printf("parça alınamadı: %v", err)
+		}
+	}
+	r.since = m.ID
+}
+
+// drop alınan parçaları sunucudan hemen sildirir (yalnız kendi sunucumuz bilir).
+func (r *relay) drop(ids ...string) {
+	r.app.mu.Lock()
+	c := r.ws
+	r.app.mu.Unlock()
+	if c != nil {
+		c.send(1, []byte("sil "+strings.Join(ids, " ")))
+	}
+}
+
 func (r *relay) listen() error {
 	ctx, cancel := context.WithCancel(r.ctx)
 	defer cancel()
-	req, _ := http.NewRequestWithContext(ctx, "GET", relayURL+"/"+topic(r.secret, "istek")+"/json?since="+r.since, nil)
+	req, _ := http.NewRequestWithContext(ctx, "GET", r.base+"/"+topic(r.secret, "istek")+"/json?since="+r.since, nil)
 	// Sunucu 45 saniyede bir canlılık satırı yollar; 2 dakika sessizlik kopukluk demektir (uyku sonrası gibi).
 	dog := time.AfterFunc(2*time.Minute, cancel)
 	defer dog.Stop()
@@ -210,17 +303,8 @@ func (r *relay) listen() error {
 	sc.Buffer(nil, 1<<20)
 	for sc.Scan() {
 		dog.Reset(2 * time.Minute)
-		var m ntfyMsg
-		if json.Unmarshal(sc.Bytes(), &m) != nil || m.Event != "message" {
-			continue
-		}
-		if m.Attachment != nil {
-			if err := r.chunk(m.Attachment.Name, m.Attachment.URL); err != nil {
-				log.Printf("parça alınamadı: %v", err)
-			}
-			dog.Reset(2 * time.Minute)
-		}
-		r.since = m.ID
+		r.message(sc.Bytes())
+		dog.Reset(2 * time.Minute)
 	}
 	if err := sc.Err(); err != nil {
 		return err
@@ -230,9 +314,9 @@ func (r *relay) listen() error {
 
 var chunkRe = regexp.MustCompile(`^([a-z0-9]{8,32})-(\d{1,2})-(\d{1,2})\.bin$`)
 
-func (r *relay) chunk(name, url string) error {
+func (r *relay) chunk(msg, name, url string) error {
 	m := chunkRe.FindStringSubmatch(name)
-	if m == nil || !strings.HasPrefix(url, relayURL+"/file/") {
+	if m == nil || !strings.HasPrefix(url, r.base+"/") || !strings.Contains(url, "/file/") {
 		return errors.New("beklenmeyen dosya")
 	}
 	id := m[1]
@@ -257,6 +341,7 @@ func (r *relay) chunk(name, url string) error {
 			}
 			r.tell(*known)
 		}
+		r.drop(msg)
 		return nil
 	}
 	b, err := r.download(url)
@@ -268,24 +353,32 @@ func (r *relay) chunk(name, url string) error {
 		if len(r.parts) > 20 {
 			clear(r.parts)
 		}
-		ps = make([][]byte, n)
+		ps = &parts{data: make([][]byte, n)}
 		r.parts[id] = ps
 	}
-	if len(ps) != n {
+	if len(ps.data) != n {
 		return errors.New("parça sayısı uyuşmuyor")
 	}
-	ps[i] = b
-	for _, p := range ps {
+	ps.data[i] = b
+	ps.ids = append(ps.ids, msg)
+	for _, p := range ps.data {
 		if p == nil {
 			return nil
 		}
 	}
 	delete(r.parts, id)
-	plain, err := unseal(r.secret, "istek", bytes.Join(ps, nil))
+	plain, err := unseal(r.secret, "istek", bytes.Join(ps.data, nil))
 	if err != nil {
 		return errors.New("şifre çözülemedi")
 	}
-	go r.app.acceptBox(plain, r.tell)
+	dropped := false
+	go r.app.acceptBox(plain, func(p reply) { // iş sıraya girince parçalar silinir
+		if !dropped {
+			dropped = true
+			r.drop(ps.ids...)
+		}
+		r.tell(p)
+	})
 	return nil
 }
 
@@ -324,7 +417,7 @@ func (r *relay) tell(p reply) {
 			time.Sleep(4 * time.Second)
 		}
 		ctx, cancel := context.WithTimeout(r.ctx, 20*time.Second)
-		req, _ := http.NewRequestWithContext(ctx, "POST", relayURL+"/"+topic(r.secret, "cevap"), strings.NewReader(body))
+		req, _ := http.NewRequestWithContext(ctx, "POST", r.base+"/"+topic(r.secret, "cevap"), strings.NewReader(body))
 		req.Header.Set("X-Firebase", "no")
 		res, err := http.DefaultClient.Do(req)
 		cancel()

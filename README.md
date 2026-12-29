@@ -18,10 +18,12 @@ Fotoğraf, PDF, Excel, metin ve web sayfası telefonda hazırlanır. Bilgisayar 
 
 ## Dosyalar nereden geçiyor
 
-Telefon ev ağındaysa dosya doğrudan bilgisayara gider. Değilse herkese açık ntfy.sh sunucusu üzerinden aktarılır; oradan geçen veri telefonda AES-256-GCM ile şifrelenir, anahtar sadece kare koddadır. Sunucudaki kopya yaklaşık 3 saat sonra silinir. İnternet yolunda sınır 18 MB. iPhone sayfası ntfy.sh yerine ppng.io (Piping Server) kullanır: aynı şekilde şifreler, sunucu dosyayı saklamaz, bilgisayar o an açık olmalıdır; sınır 60 MB. Bu yol paneldeki kutucuktan kapatılabilir.
+Telefon ev ağındaysa dosya doğrudan bilgisayara gider. Değilse `sunucu/` klasöründeki aktarma sunucusundan geçer (Cloudflare Workers, ücretsiz pakette çalışır); veri telefonda AES-256-GCM ile şifrelenir, anahtar sadece kare koddadır. Bilgisayar işi alınca sunucudaki kopya silinir, alamazsa 3 saat sonra silinir. Sınır 60 MB. Sunucuya ulaşılamazsa yedek olarak ntfy.sh (sınır 18 MB), iPhone sayfasında ppng.io kullanılır. Bu yol paneldeki kutucuktan kapatılabilir.
 Uygulamasız, tarayıcıdan ev ağında yazdırma şifresiz HTTP kullanır.
 
 ## Derleme
+
+Aktarma sunucusu: `cd sunucu && npm install && npx wrangler dev` (deneme), `npx wrangler deploy` (yayın).
 
     CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -H windowsgui" -o TelefondanYazdir.exe .
 

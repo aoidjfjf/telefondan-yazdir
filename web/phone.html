@@ -767,15 +767,58 @@ async function follow(id){
     say(j.state==='sirada'?'Sırada bekliyor…':'Yazıcıya aktarılıyor…');
   }
 }
-// PC programındaki piping.go ile konuşur: ppng.io dosyayı saklamaz, PC o an bekliyorsa ona aktarır.
-const PIPE='https://ppng.io',utf=t=>new TextEncoder().encode(t),wait=ms=>new Promise(r=>setTimeout(r,ms));
+// Önce kendi sunucumuz (sunucu/); o yoksa ya da PC programı eskiyse yedek: ppng.io (piping.go).
+const SUNUCU=document.querySelector('meta[name=sunucu]')?.content||'https://yazdir.ovelio.com',PIPE='https://ppng.io',utf=t=>new TextEncoder().encode(t),wait=ms=>new Promise(r=>setTimeout(r,ms));
 const derive=async w=>new Uint8Array(await crypto.subtle.digest('SHA-256',utf(`telefondan-yazdir|${w}|${sir()}`)));
 const topic=async w=>'yz'+[...(await derive(w)).slice(0,20)].map(b=>b.toString(16).padStart(2,'0')).join('');
+const son=m=>Object.assign(new Error(m),{son:true});
+// Parçaları kanala bırakır, PC'nin şifreli durum satırlarını okur. son'suz hata yedek yola geçirir; PC aynı işi iki kez basmaz.
+async function viaSunucu(id,box,k){
+  const to=`${SUNUCU}/${await topic('istek')}`,back=`${SUNUCU}/${await topic('cevap')}/json?since=10m`,stop=new AbortController(),P=19e5,n=Math.ceil(box.size/P);
+  let got=null,end=null;
+  (async()=>{
+    while(!stop.signal.aborted&&!end){
+      try{
+        const r=(await fetch(back,{signal:stop.signal,cache:'no-store'})).body.getReader(),d=new TextDecoder();let t='';
+        for(;;){
+          const{done,value}=await r.read();if(done)break;
+          t+=d.decode(value,{stream:true});const l=t.split('\n');t=l.pop();
+          for(const s of l)try{
+            const m=JSON.parse(s);if(m.event!=='message')continue;
+            const b=Uint8Array.from(atob(m.message),c=>c.charCodeAt(0)),p=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12),additionalData:utf('cevap')},k,b.slice(12))));
+            if(p.id===id){got=p;if(p.durum!=='alindi')end=p}
+          }catch{}
+        }
+      }catch{}
+      if(!stop.signal.aborted&&!end)await wait(1500);
+    }
+  })();
+  try{
+    for(let i=0;i<n;i++)for(let dene=0;;dene++){
+      const kod=await new Promise(ok=>{const x=new XMLHttpRequest();x.open('PUT',to);x.timeout=90000;x.setRequestHeader('Filename',`${id}-${i}-${n}.bin`);
+        x.upload.onprogress=e=>say('İnternetten gönderiliyor… %'+Math.min(100,Math.round((i*P+e.loaded)/box.size*100)));x.onloadend=()=>ok(x.status);x.send(box.slice(i*P,(i+1)*P))});
+      if(kod===200)break;if(dene>=2)throw new Error('sunucu '+kod);await wait(2000);
+    }
+    say('Bilgisayarın alması bekleniyor…');const bas=Date.now();
+    for(;;){
+      if(end){if(end.durum==='tamam')return'Yazıcıya gönderildi ✓';throw son(end.hata||'Yazdırılamadı.')}
+      if(got)say('Yazıcıya aktarılıyor…');
+      const t=Date.now()-bas;
+      if(!got&&t>40000)return'Gönderildi ama bilgisayar cevap vermiyor. 3 saat içinde açılırsa basılır, tekrar gönderme.';
+      if(got&&t>400000)throw son('Dosya gitti ama sonucu öğrenemedim. Yazıcıya bak.');
+      await wait(200);
+    }
+  }finally{stop.abort()}
+}
 async function viaNet({id,blob}){
   const k=await crypto.subtle.importKey('raw',await derive('sifre'),'AES-GCM',false,['encrypt','decrypt']);
   const iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:utf('istek')},k,await blob.arrayBuffer());
   const box=new Blob([iv,ct]);
   if(box.size>60e6)throw new Error('Dosya çok büyük (en fazla 60 MB). Daha az sayfa seç.');
+  try{
+    const d=await(await fetch(`${SUNUCU}/${await topic('istek')}/durum`,{cache:'no-store',signal:AbortSignal.timeout?.(6000)})).json();
+    if(d.acik||Date.now()-d.gordu<6048e5)return await viaSunucu(id,box,k);
+  }catch(e){if(e.son)throw e}
   const stop=new AbortController(),back=await topic('sayfa-cevap');let last=Date.now(),got=null,end=null;
   // Durumlar sırayla -1, -2 adreslerinden gelir; bağlantı koparsa aynı adres yeniden beklenir.
   (async()=>{

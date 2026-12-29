@@ -10,6 +10,7 @@ public final class Dene {
         byte[] pdf = Files.readAllBytes(Path.of(a[2]));
         String id = "dene" + Long.toString(System.nanoTime(), 36);
         byte[] h = ("{\"id\":\"" + id + "\",\"zaman\":" + System.currentTimeMillis() + ",\"ad\":\"dene.pdf\",\"kopya\":1,\"parcalar\":[{\"ad\":\"dene.pdf\",\"boyut\":" + pdf.length + "}]}").getBytes(StandardCharsets.UTF_8);
+        if (System.getenv("YZ_SUNUCU") != null) Gonderici.sunucu = System.getenv("YZ_SUNUCU");
         String[] son = {""};
         new Gonderici(a[0], a[1], id, (t, m) -> { if (!t.equals("ilerleme") || !m.contains("%")) System.out.println("OLAY " + t + " " + m); son[0] = t; })
             .gonder(ByteBuffer.allocate(4 + h.length + pdf.length).putInt(h.length).put(h).put(pdf).array());
