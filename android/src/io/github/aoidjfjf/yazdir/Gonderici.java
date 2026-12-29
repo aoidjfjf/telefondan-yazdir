@@ -24,8 +24,10 @@ import javax.crypto.spec.SecretKeySpec;
 final class Gonderici {
     interface Dinle { void olay(String tur, String mesaj); }
 
-    static final String AKTARMA = "https://ntfy.sh";
-    static final int PARCA = 1_900_000, EN_COK = 18_000_000;
+    /** Kendi sunucumuz; ulaşılamazsa ya da bilgisayardaki program eskiyse YEDEK kullanılır. */
+    static String sunucu = "https://yazdir.ovelioapp.com";
+    static final String YEDEK = "https://ntfy.sh";
+    static final int PARCA = 1_900_000, EN_COK = 60_000_000, YEDEK_EN_COK = 18_000_000;
 
     private final String adres, sir, id;
     private final Dinle dinle;
@@ -34,7 +36,37 @@ final class Gonderici {
         this.adres = adres; this.sir = sir; this.id = id; this.dinle = dinle;
     }
 
-    private static final class Hata extends IOException { Hata(String m) { super(m); } }
+    private static class Hata extends IOException { Hata(String m) { super(m); } }
+    private static final class Ulasilamadi extends Hata { Ulasilamadi(String m) { super(m); } }
+
+    private static Hata buyuk(int mb) {
+        return new Hata("Dosya internetten göndermek için çok büyük (en fazla " + mb + " MB). Evde WiFi'dan gönder ya da daha az sayfa seç.");
+    }
+
+    /** Bilgisayar kendi sunucumuzu dinliyor mu ya da son bir haftada dinledi mi? */
+    private boolean hazir() throws GeneralSecurityException {
+        try {
+            HttpURLConnection c = (HttpURLConnection) new URL(sunucu + "/" + kanal(sir, "istek") + "/durum").openConnection();
+            c.setConnectTimeout(5000);
+            c.setReadTimeout(5000);
+            if (c.getResponseCode() != 200) return false;
+            String j = oku(c.getInputStream());
+            Matcher m = Pattern.compile("\"gordu\":(\\d+)").matcher(j);
+            return j.contains("\"acik\":true") || m.find() && System.currentTimeMillis() - Long.parseLong(m.group(1)) < 7 * 86_400_000L;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    /** Cevabı sonuna kadar okur; böylece bağlantı sonraki parçada yeniden kullanılır. */
+    private static String oku(InputStream in) throws IOException {
+        try (InputStream i = in) {
+            java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+            byte[] b = new byte[4096];
+            for (int n; (n = i.read(b)) > 0; ) o.write(b, 0, n);
+            return o.toString("UTF-8");
+        }
+    }
 
     static byte[] turet(String sir, String ne) throws GeneralSecurityException {
         return MessageDigest.getInstance("SHA-256").digest(("telefondan-yazdir|" + ne + "|" + sir).getBytes(StandardCharsets.UTF_8));
@@ -72,9 +104,14 @@ final class Gonderici {
         try {
             byte[] kutu = kilitle(sir, "istek", veri);
             if (evdenGonder(kutu)) return;
-            if (kutu.length > EN_COK)
-                throw new Hata("Dosya internetten göndermek için çok büyük (en fazla 18 MB). Evde WiFi'dan gönder ya da daha az sayfa seç.");
-            internettenGonder(kutu);
+            if (kutu.length > EN_COK) throw buyuk(60);
+            dinle.olay("ilerleme", "İnternete bağlanılıyor…");
+            if (hazir()) {
+                try { internettenGonder(sunucu, kutu); return; }
+                catch (Ulasilamadi e) { /* yedekten denenir; aynı kimlikli iş iki kez basılmaz */ }
+            }
+            if (kutu.length > YEDEK_EN_COK) throw buyuk(18);
+            internettenGonder(YEDEK, kutu);
         } catch (Hata e) {
             dinle.olay("hata", e.getMessage());
         } catch (IOException e) {
@@ -160,26 +197,25 @@ final class Gonderici {
         }
     }
 
-    private void internettenGonder(byte[] kutu) throws IOException, GeneralSecurityException, InterruptedException {
-        dinle.olay("ilerleme", "İnternete bağlanılıyor…");
+    private void internettenGonder(String kok, byte[] kutu) throws IOException, GeneralSecurityException, InterruptedException {
         LinkedBlockingQueue<String[]> gelen = new LinkedBlockingQueue<>();
         boolean[] dur = {false};
-        String cevap = AKTARMA + "/" + kanal(sir, "cevap") + "/json?since=10m";
+        String cevap = kok + "/" + kanal(sir, "cevap") + "/json?since=10m";
         Thread t = new Thread(() -> dinleCevap(cevap, gelen, dur));
         t.setDaemon(true);
         t.start();
         try {
             int n = (kutu.length + PARCA - 1) / PARCA;
-            String hedef = AKTARMA + "/" + kanal(sir, "istek");
+            String hedef = kok + "/" + kanal(sir, "istek");
             for (int i = 0; i < n; i++) {
                 int bas = i * PARCA, son = Math.min(kutu.length, bas + PARCA);
                 for (int deneme = 0; ; deneme++) {
                     int kod = -1;
                     try { kod = parca(hedef, id + "-" + i + "-" + n + ".bin", kutu, bas, son); }
-                    catch (IOException e) { if (deneme >= 2) throw e; }
+                    catch (IOException e) { if (deneme >= 2) throw new Ulasilamadi("Gönderilemedi. İnternet bağlantını kontrol et."); }
                     if (kod == 200) break;
-                    if (kod == 413 || kod == 429 && deneme >= 2) throw new Hata("Aradaki sunucunun ücretsiz sınırı doldu. Biraz sonra dene ya da evde WiFi'dan gönder.");
-                    if (deneme >= 2) throw new Hata("Aradaki sunucu cevap vermiyor (" + kod + "). Biraz sonra tekrar dene.");
+                    if (kod == 413 || kod == 429 && deneme >= 2) throw new Ulasilamadi("Aradaki sunucunun ücretsiz sınırı doldu. Biraz sonra dene ya da evde WiFi'dan gönder.");
+                    if (deneme >= 2) throw new Ulasilamadi("Aradaki sunucu cevap vermiyor (" + kod + "). Biraz sonra tekrar dene.");
                     Thread.sleep(kod == 429 ? 6000 : 2000);
                 }
             }
@@ -210,9 +246,13 @@ final class Gonderici {
             c.setRequestProperty("Content-Type", "application/octet-stream");
             c.setFixedLengthStreamingMode(son - bas);
             yaz(c.getOutputStream(), kutu, bas, son, bas, kutu.length, "İnternetten gönderiliyor… %");
-            return c.getResponseCode();
-        } finally {
+            int kod = c.getResponseCode();
+            InputStream in = kod < 400 ? c.getInputStream() : c.getErrorStream();
+            if (in != null) oku(in);
+            return kod;
+        } catch (IOException e) {
             c.disconnect();
+            throw e;
         }
     }
 

@@ -27,7 +27,7 @@ import (
 
 const (
 	appName   = "Telefondan Yazdır"
-	version   = "1.0.0"
+	version   = "1.1.0"
 	basePort  = 8631
 	maxUpload = 200 << 20
 )

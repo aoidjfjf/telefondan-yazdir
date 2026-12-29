@@ -5,10 +5,16 @@ import Network
 /// İşi şifreler; önce ev ağından, olmazsa internetten bilgisayara yollar. (Android'deki Gonderici ile aynı kurallar.)
 final class Gonderici: NSObject, URLSessionTaskDelegate {
     typealias Olay = (_ tur: String, _ mesaj: String) -> Void
-    struct Hata: Error { let mesaj: String; init(_ m: String) { mesaj = m } }
+    struct Hata: Error {
+        let mesaj: String, ulasilamadi: Bool
+        init(_ m: String, ulasilamadi u: Bool = false) { mesaj = m; ulasilamadi = u }
+        static func buyuk(_ mb: Int) -> Hata { Hata("Dosya internetten göndermek için çok büyük (en fazla \(mb) MB). Evde WiFi'dan gönder ya da daha az sayfa seç.") }
+    }
     private struct Durum { let durum, hata: String }
 
-    static let aktarma = "https://ntfy.sh", parca = 1_900_000, enCok = 18_000_000
+    /// Kendi sunucumuz; ulaşılamazsa ya da bilgisayardaki program eskiyse yedek kullanılır.
+    static var sunucu = "https://yazdir.ovelioapp.com"
+    static let yedek = "https://ntfy.sh", parca = 1_900_000, enCok = 60_000_000, yedekEnCok = 18_000_000
     private let adres, sir, id: String
     private let olay: Olay
     private let kilit = NSLock()
@@ -32,8 +38,14 @@ final class Gonderici: NSObject, URLSessionTaskDelegate {
         do {
             let kutu = try Self.kilitle(sir, "istek", d)
             if try await evden(kutu) { return }
-            if kutu.count > Self.enCok { throw Hata("Dosya internetten göndermek için çok büyük (en fazla 18 MB). Evde WiFi'dan gönder ya da daha az sayfa seç.") }
-            try await internetten(kutu)
+            if kutu.count > Self.enCok { throw Hata.buyuk(60) }
+            olay("ilerleme", "İnternete bağlanılıyor…")
+            if await hazir() {
+                do { try await internetten(Self.sunucu, kutu); return }
+                catch let h as Hata where h.ulasilamadi { }   // yedekten denenir; aynı kimlikli iş iki kez basılmaz
+            }
+            if kutu.count > Self.yedekEnCok { throw Hata.buyuk(18) }
+            try await internetten(Self.yedek, kutu)
         } catch let h as Hata {
             olay("hata", h.mesaj)
         } catch {
@@ -101,11 +113,18 @@ final class Gonderici: NSObject, URLSessionTaskDelegate {
         return false
     }
 
-    private func internetten(_ kutu: Data) async throws {
-        olay("ilerleme", "İnternete bağlanılıyor…")
-        let dinle = Task { await self.dinleCevap() }
+    /// Bilgisayar kendi sunucumuzu dinliyor mu ya da son bir haftada dinledi mi?
+    private func hazir() async -> Bool {
+        guard let u = URL(string: Self.sunucu + "/" + Self.kanal(sir, "istek") + "/durum"),
+              let (d, c) = try? await URLSession.shared.data(for: URLRequest(url: u, timeoutInterval: 6)), (c as? HTTPURLResponse)?.statusCode == 200,
+              let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return false }
+        return j["acik"] as? Bool == true || Date().timeIntervalSince1970 * 1000 - (j["gordu"] as? Double ?? 0) < 7 * 86_400_000
+    }
+
+    private func internetten(_ kok: String, _ kutu: Data) async throws {
+        let dinle = Task { await self.dinleCevap(kok) }
         defer { dinle.cancel() }
-        guard let hedef = URL(string: Self.aktarma + "/" + Self.kanal(sir, "istek")) else { return }
+        guard let hedef = URL(string: kok + "/" + Self.kanal(sir, "istek")) else { return }
         let n = (kutu.count + Self.parca - 1) / Self.parca
         for i in 0..<n {
             let bas = i * Self.parca
@@ -120,10 +139,12 @@ final class Gonderici: NSObject, URLSessionTaskDelegate {
                 do {
                     let (_, c) = try await URLSession.shared.upload(for: r, from: kutu.subdata(in: bas..<min(kutu.count, bas + Self.parca)), delegate: self)
                     kod = (c as? HTTPURLResponse)?.statusCode ?? -1
-                } catch where deneme < 2 { }
+                } catch {
+                    if deneme >= 2 { throw Hata("Gönderilemedi. İnternet bağlantını kontrol et.", ulasilamadi: true) }
+                }
                 if kod == 200 { break }
-                if kod == 413 || kod == 429 && deneme >= 2 { throw Hata("Aradaki sunucunun ücretsiz sınırı doldu. Biraz sonra dene ya da evde WiFi'dan gönder.") }
-                if deneme >= 2 { throw Hata("Aradaki sunucu cevap vermiyor (\(kod)). Biraz sonra tekrar dene.") }
+                if kod == 413 || kod == 429 && deneme >= 2 { throw Hata("Aradaki sunucunun ücretsiz sınırı doldu. Biraz sonra dene ya da evde WiFi'dan gönder.", ulasilamadi: true) }
+                if deneme >= 2 { throw Hata("Aradaki sunucu cevap vermiyor (\(kod)). Biraz sonra tekrar dene.", ulasilamadi: true) }
                 try await Task.sleep(nanoseconds: kod == 429 ? 6_000_000_000 : 2_000_000_000)
             }
         }
@@ -149,8 +170,8 @@ final class Gonderici: NSObject, URLSessionTaskDelegate {
     private func siradaki() -> Durum? { kilit.lock(); defer { kilit.unlock() }; return gelen.isEmpty ? nil : gelen.removeFirst() }
     private func koy(_ d: Durum) { kilit.lock(); gelen.append(d); kilit.unlock() }
 
-    private func dinleCevap() async {
-        guard let u = URL(string: Self.aktarma + "/" + Self.kanal(sir, "cevap") + "/json?since=10m") else { return }
+    private func dinleCevap(_ kok: String) async {
+        guard let u = URL(string: kok + "/" + Self.kanal(sir, "cevap") + "/json?since=10m") else { return }
         var son = ""
         while !Task.isCancelled {
             do {

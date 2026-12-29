@@ -7,13 +7,13 @@
 </head>
 <body>
 <h1>Gizlilik Politikası</h1>
-<p>Telefondan Yazdır (telefonda "Yazdır") · Son güncelleme: 27 Aralık 2026</p>
+<p>Telefondan Yazdır (telefonda "Yazdır") · Son güncelleme: 29 Aralık 2026</p>
 <p>Uygulama hesap istemez. Reklam, izleme ya da istatistik toplayan bir parça içermez. Geliştirici dosyalarını göremez, saklamaz ve kimseyle paylaşmaz.</p>
 <h2>Dosyaların nereye gider</h2>
 <ul>
 <li><b>WiFi'lı yazıcı:</b> Dosya telefondan doğrudan yazıcıya gider.</li>
 <li><b>Bilgisayar üzerinden, aynı ağda:</b> Dosya şifrelenip doğrudan kendi bilgisayarına gider.</li>
-<li><b>Bilgisayar üzerinden, internetten:</b> Dosya telefonunda AES-256-GCM ile şifrelenir ve ntfy.sh adlı aktarma sunucusundan geçer. Anahtar yalnızca telefonunda ve bilgisayarındadır; sunucu içeriği okuyamaz. Şifreli kopya yaklaşık 3 saat sonra silinir. Sunucu, her internet sitesi gibi IP adresini görebilir. iPhone'da Safari'den kullanılan sayfa aynı iş için ppng.io'yu kullanır; o sunucu dosyayı saklamadan aktarır.</li>
+<li><b>Bilgisayar üzerinden, internetten:</b> Dosya telefonunda AES-256-GCM ile şifrelenir ve uygulamanın Cloudflare üzerinde çalışan aktarma sunucusundan (yazdir.ovelioapp.com) geçer. Anahtar yalnızca telefonunda ve bilgisayarındadır; sunucu içeriği okuyamaz. Bilgisayar dosyayı alınca şifreli kopya silinir; alamazsa yaklaşık 3 saat sonra silinir. Bu sunucuya ulaşılamazsa yine şifreli olarak ntfy.sh, iPhone'da Safari'den kullanılan sayfada ppng.io kullanılır. Bu sunucular, her internet sitesi gibi IP adresini görebilir.</li>
 </ul>
 <p>İnternet yolunu bilgisayardaki programdan kapatabilirsin.</p>
 <h2>İzinler</h2>
@@ -35,7 +35,7 @@
 <ul>
 <li>With a WiFi printer, the file goes straight from your phone to the printer.</li>
 <li>With your own computer on the same network, the file is encrypted and goes straight to that computer.</li>
-<li>With your own computer over the internet, the file is encrypted on your phone with AES-256-GCM and passes through the relay ntfy.sh. Only your phone and your computer hold the key. The encrypted copy is deleted after about 3 hours. The relay can see your IP address. The Safari web page uses ppng.io, which passes the encrypted data on without storing it.</li>
+<li>With your own computer over the internet, the file is encrypted on your phone with AES-256-GCM and passes through the app's relay on Cloudflare (yazdir.ovelioapp.com). Only your phone and your computer hold the key. The encrypted copy is deleted once your computer has received it, or after about 3 hours. If that relay cannot be reached, the encrypted data goes through ntfy.sh instead, or ppng.io on the Safari web page. These servers can see your IP address.</li>
 <li>The camera is used to scan documents, take photos and read the pairing code. Images are processed on the phone.</li>
 <li>Your chosen printer, the pairing key and the names of your last five prints stay on the phone and are removed when you delete the app.</li>
 <li>Sites you open in the built-in browser follow their own rules and may use cookies. Searches go to Google.</li>
